@@ -1,0 +1,3 @@
+[submodule "external/merman"]
+	path = external/merman
+	url = https://github.com/Latias94/merman.git

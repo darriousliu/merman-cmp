@@ -6,8 +6,32 @@ plugins {
     alias(libs.plugins.composeCompiler)
 }
 
+fun hostDesktopNativeProjectPath(): String {
+    val osName = System.getProperty("os.name").lowercase()
+    val normalizedArch = when (val archName = System.getProperty("os.arch").lowercase()) {
+        "aarch64", "arm64" -> "aarch64"
+        "x86_64", "amd64" -> "x86-64"
+        else -> error("Unsupported desktop architecture: $archName")
+    }
+
+    return when {
+        "mac" in osName && normalizedArch == "aarch64" ->
+            ":desktop-native:darwin-aarch64"
+        "mac" in osName && normalizedArch == "x86-64" ->
+            ":desktop-native:darwin-x86-64"
+        "linux" in osName && normalizedArch == "aarch64" ->
+            ":desktop-native:linux-aarch64"
+        "linux" in osName && normalizedArch == "x86-64" ->
+            ":desktop-native:linux-x86-64"
+        "windows" in osName && normalizedArch == "x86-64" ->
+            ":desktop-native:windows-x86-64"
+        else -> error("Unsupported desktop OS: $osName")
+    }
+}
+
 dependencies {
     implementation(project(":shared"))
+    runtimeOnly(project(hostDesktopNativeProjectPath()))
 
     implementation(compose.desktop.currentOs)
     implementation(libs.kotlinx.coroutinesSwing)

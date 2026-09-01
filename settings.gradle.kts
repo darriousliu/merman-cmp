@@ -3,6 +3,7 @@
 rootProject.name = "merman-cmp"
 
 pluginManagement {
+    includeBuild("build-logic")
     repositories {
         google {
             mavenContent {
@@ -38,3 +39,8 @@ include(":desktopApp")
 include(":shared")
 include(":webApp")
 include(":library")
+include(":desktop-native:darwin-aarch64")
+include(":desktop-native:darwin-x86-64")
+include(":desktop-native:linux-aarch64")
+include(":desktop-native:linux-x86-64")
+include(":desktop-native:windows-x86-64")

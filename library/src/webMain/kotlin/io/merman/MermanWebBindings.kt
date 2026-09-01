@@ -1,0 +1,58 @@
+@file:OptIn(ExperimentalWasmJsInterop::class)
+
+package io.merman
+
+import kotlin.js.ExperimentalWasmJsInterop
+import kotlin.js.JsAny
+import kotlin.js.JsModule
+import kotlin.js.Promise
+import kotlin.js.js
+
+@JsModule("@mermanjs/web-scene")
+private external object MermanWebModule {
+    fun initMerman(): Promise<JsAny?>
+    fun transportApiVersion(): Int
+    fun packageVersion(): String
+    fun runtimeCatalog(): JsAny?
+    fun presentationCatalog(): JsAny?
+    fun supportedDiagrams(): JsAny?
+    fun diagramFamilyCapabilities(): JsAny?
+    fun supportedThemes(): JsAny?
+    fun renderSceneJson(source: String): String
+    fun renderSceneJson(source: String, options: String): String
+}
+
+internal fun initMermanWeb(): Promise<JsAny?> = MermanWebModule.initMerman()
+
+internal fun mermanWebTransportApiVersion(): Int = MermanWebModule.transportApiVersion()
+
+internal fun mermanWebPackageVersion(): String = MermanWebModule.packageVersion()
+
+internal fun mermanWebRuntimeCatalogJson(): String =
+    stringifyMermanWebValue(MermanWebModule.runtimeCatalog())
+
+internal fun mermanWebMetadataJson(id: String): String = stringifyMermanWebValue(
+    when (id) {
+        MermanBindingMetadataId.SUPPORTED_DIAGRAMS -> MermanWebModule.supportedDiagrams()
+        MermanBindingMetadataId.DIAGRAM_FAMILY_CAPABILITIES ->
+            MermanWebModule.diagramFamilyCapabilities()
+        MermanBindingMetadataId.SUPPORTED_THEMES -> MermanWebModule.supportedThemes()
+        MermanBindingMetadataId.PRESENTATION_CATALOG -> MermanWebModule.presentationCatalog()
+        else -> throw MermanException.unsupportedOperation(
+            "The Merman Web transport does not expose metadata collection ${id}.",
+        )
+    },
+)
+
+internal fun mermanWebRenderSceneJson(source: String, optionsJson: String?): String =
+    if (optionsJson == null) {
+        MermanWebModule.renderSceneJson(source)
+    } else {
+        MermanWebModule.renderSceneJson(source, optionsJson)
+    }
+
+@Suppress("UNUSED_PARAMETER")
+private fun stringifyMermanWebValue(value: JsAny?): String =
+    js("JSON.stringify(value)")
+
+internal expect suspend fun <T : JsAny?> Promise<T>.awaitMerman(): T
