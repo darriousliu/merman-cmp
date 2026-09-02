@@ -213,23 +213,42 @@ private fun DrawScope.drawSceneTextLine(
         SceneTextAnchor.Middle -> layout.size.width / 2f
         SceneTextAnchor.End -> layout.size.width.toFloat()
     }
-    // The scene origin marks a baseline of the platform-shaped line box; convert it to the top
-    // edge that Compose expects.
-    val baselineOffset = when (line.baseline) {
-        SceneTextBaseline.Alphabetic -> layout.firstBaseline
-        SceneTextBaseline.Central -> layout.size.height / 2f
-        SceneTextBaseline.Hanging -> 0f
-        SceneTextBaseline.Ideographic -> layout.size.height.toFloat()
-    }
+    // Resolve the origin against the scene's own line metrics rather than Compose's line box.
+    // A line box carries platform leading and asymmetric ascent, so deriving `central` from it
+    // drops the text below where the engine placed it, and by a different amount on every text
+    // stack. The scene reports the ascent and descent the engine laid the diagram out with.
+    val baselineFromOrigin = line.baselineFromOrigin()
     drawText(
         textLayoutResult = layout,
         topLeft = Offset(
             x = line.origin.x.toFloat() - anchorOffset,
-            y = line.origin.y.toFloat() - baselineOffset,
+            y = line.origin.y.toFloat() + baselineFromOrigin - layout.firstBaseline,
         ),
         blendMode = blendMode,
     )
 }
+
+/**
+ * How far below [SceneTextLine.origin] the alphabetic baseline sits, in scene units.
+ *
+ * Scenes whose line metrics are missing or degenerate fall back to Merman's own `svg-like` model,
+ * which is what its layout uses when it has nothing better.
+ */
+internal fun SceneTextLine.baselineFromOrigin(): Float {
+    val usableMetrics = ascent.isFinite() && descent.isFinite() && ascent + descent > 0.0
+    val ascentPx = if (usableMetrics) ascent else runs.first().fontSize * DEFAULT_ASCENT_EM
+    val descentPx = if (usableMetrics) descent else runs.first().fontSize * DEFAULT_DESCENT_EM
+    return when (baseline) {
+        SceneTextBaseline.Alphabetic -> 0.0
+        SceneTextBaseline.Central -> (ascentPx - descentPx) / 2.0
+        SceneTextBaseline.Hanging -> ascentPx
+        SceneTextBaseline.Ideographic -> -descentPx
+    }.toFloat()
+}
+
+/** Merman's font-agnostic vertical model, mirrored for scenes that report no line metrics. */
+private const val DEFAULT_ASCENT_EM = 0.8
+private const val DEFAULT_DESCENT_EM = 0.2
 
 private fun DrawScope.drawSceneImage(
     command: SceneCommand.DrawImage,
