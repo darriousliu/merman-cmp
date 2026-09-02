@@ -137,10 +137,9 @@ private class SceneCommandPainter(
                     }
                     index += 1
                 }
-                is SceneCommand.DrawGlyph -> {
-                    scope.drawSceneGlyph(command, textMeasurer, inheritedOpacity, blendMode)
-                    index += 1
-                }
+                is SceneCommand.DrawGlyph -> throw MermanSceneException(
+                    "Unsupported Merman Scene feature: glyph runs",
+                )
                 is SceneCommand.DrawImage -> {
                     scope.drawSceneImage(command, images, inheritedOpacity, blendMode)
                     index += 1
@@ -278,38 +277,6 @@ private fun DrawScope.drawSceneImage(
     }
 }
 
-private fun DrawScope.drawSceneGlyph(
-    command: SceneCommand.DrawGlyph,
-    textMeasurer: TextMeasurer,
-    opacity: Float,
-    blendMode: BlendMode,
-) {
-    val text = command.character.codePointString() ?: return
-    val fontSize = command.scale.toFloat().toSp()
-    val layout = textMeasurer.measure(
-        text = text,
-        style = androidx.compose.ui.text.TextStyle(
-            color = command.color.composeColor.copy(
-                alpha = command.color.composeColor.alpha * opacity,
-            ),
-            fontSize = fontSize,
-            fontFamily = command.fontKey.sceneFontFamily(),
-            fontWeight = if ("Bold" in command.fontKey) FontWeight.Bold else FontWeight.Normal,
-            fontStyle = if ("Italic" in command.fontKey) FontStyle.Italic else FontStyle.Normal,
-        ),
-        softWrap = false,
-        maxLines = 1,
-    )
-    drawText(
-        textLayoutResult = layout,
-        topLeft = Offset(
-            command.origin.x.toFloat(),
-            command.origin.y.toFloat() - layout.firstBaseline,
-        ),
-        blendMode = blendMode,
-    )
-}
-
 private fun SceneTextLine.annotatedString(scope: DrawScope, opacity: Float): AnnotatedString =
     buildAnnotatedString {
         runs.forEach { run ->
@@ -443,16 +410,5 @@ private fun SceneTransform.map(point: ScenePoint): ScenePoint = ScenePoint(
     x = scaleX * point.x + skewX * point.y + translateX,
     y = skewY * point.x + scaleY * point.y + translateY,
 )
-
-private fun Int.codePointString(): String? = when {
-    this !in 0..0x10FFFF || this in 0xD800..0xDFFF -> null
-    this <= 0xFFFF -> this.toChar().toString()
-    else -> {
-        val scalar = this - 0x10000
-        val high = ((scalar ushr 10) + 0xD800).toChar()
-        val low = ((scalar and 0x3FF) + 0xDC00).toChar()
-        "$high$low"
-    }
-}
 
 private fun Double.safeAlpha(): Float = toFloat().coerceIn(0f, 1f)
