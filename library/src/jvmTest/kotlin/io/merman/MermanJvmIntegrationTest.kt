@@ -46,7 +46,7 @@ class MermanJvmIntegrationTest {
     }
 
     @Test
-    fun mathLabelsStayTextRunsWithoutInlineSvg() {
+    fun mathLabelsArriveAsTextRunsPlusHoistedGlyphPaths() {
         val json = Merman.renderSceneJson(
             """flowchart LR
                 A["Energy ${'$'}${'$'}E=mc^2${'$'}${'$'}"] --> B[Done]
@@ -54,11 +54,20 @@ class MermanJvmIntegrationTest {
         )
         val scene = MermanScene.decode(json)
 
-        assertTrue(scene.commands.any { it is SceneCommand.DrawPath })
-        assertTrue(scene.textRuns().any { "Energy" in it })
-        assertFalse(scene.commands.any { it is SceneCommand.DrawGlyph })
+        assertTrue(scene.textRuns().any { it == "Energy" })
+        assertFalse(json.contains("$$"))
         assertFalse(json.contains("<svg"))
         assertFalse(json.contains("foreignObject"))
+        assertFalse(scene.commands.any { it is SceneCommand.DrawGlyph })
+        // The formula is hoisted out of the HTML label as a group scaled by the 16px font size
+        // whose children are RaTeX glyph outlines.
+        val hoisted = scene.commands.withIndex().filter { (index, command) ->
+            command is SceneCommand.PushGroup &&
+                command.transform.scaleX == 16.0 &&
+                command.transform.scaleY == 16.0 &&
+                scene.commands.getOrNull(index + 1) is SceneCommand.DrawPath
+        }
+        assertEquals(1, hoisted.size, "expected one hoisted formula group")
     }
 
     @Test
