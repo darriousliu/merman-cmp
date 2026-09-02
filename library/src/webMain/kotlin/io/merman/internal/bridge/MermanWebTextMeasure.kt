@@ -1,7 +1,16 @@
 @file:OptIn(ExperimentalWasmJsInterop::class)
 
-package io.merman
+package io.merman.internal.bridge
 
+import io.merman.MermanTextDirection
+import io.merman.MermanTextMeasureRequest
+import io.merman.MermanTextMeasureResult
+import io.merman.MermanTextMeasurementOperation
+import io.merman.MermanTextMeasurementPhase
+import io.merman.MermanTextMeasurementResultKind
+import io.merman.MermanTextMeasurer
+import io.merman.MermanTextWhiteSpace
+import io.merman.MermanTextWrapMode
 import kotlin.js.ExperimentalWasmJsInterop
 import kotlin.js.JsAny
 import kotlin.js.js

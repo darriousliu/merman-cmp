@@ -1,5 +1,8 @@
 package io.merman
 
+import io.merman.internal.MermanBindingOperationId
+import io.merman.internal.bridge.MermanNativeRuntime
+
 /** Reusable JVM engine backed by one native ABI-v3 engine token. */
 actual class MermanEngine actual constructor(
     optionsJson: String?,

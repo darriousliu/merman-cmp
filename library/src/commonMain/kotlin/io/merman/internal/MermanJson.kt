@@ -1,4 +1,4 @@
-package io.merman
+package io.merman.internal
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement

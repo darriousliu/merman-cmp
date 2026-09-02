@@ -1,5 +1,7 @@
 package io.merman
 
+import io.merman.internal.MERMAN_BINDING_CONSTRUCTOR_SERVICE_SPECS
+
 /**
  * Immutable reusable snapshot of IconifyJSON packs.
  *

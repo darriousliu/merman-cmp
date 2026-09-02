@@ -1,5 +1,9 @@
 package io.merman
 
+import io.merman.internal.MermanBindingMetadataId
+import io.merman.internal.MermanBindingOperationId
+import io.merman.internal.bridge.MermanNativeBridge
+
 /** Stateless iOS entry point backed by Merman's native C ABI v3 table. */
 actual object Merman {
     actual val TRANSPORT_API_VERSION: Int = 3

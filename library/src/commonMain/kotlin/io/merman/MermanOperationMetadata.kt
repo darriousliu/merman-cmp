@@ -1,5 +1,6 @@
 package io.merman
 
+import io.merman.internal.parseMermanJsonObjectOrNull
 import kotlinx.serialization.json.JsonObject
 
 /** Typed schema-1 metadata returned with every operation result. */

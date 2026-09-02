@@ -1,5 +1,6 @@
 package io.merman
 
+import io.merman.internal.bridge.MermanNativeRuntime
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 

@@ -1,7 +1,17 @@
 @file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 
-package io.merman
+package io.merman.internal.bridge
 
+import io.merman.MermanException
+import io.merman.MermanOperationResult
+import io.merman.internal.MERMAN_BINDING_METADATA_SPECS
+import io.merman.internal.MERMAN_RUNTIME_CATALOG_SCHEMA_VERSION
+import io.merman.internal.MermanBindingMetadataSpec
+import io.merman.internal.MermanBindingOperationId
+import io.merman.internal.mermanJson
+import io.merman.internal.parseMermanJsonObjectOrNull
+import io.merman.internal.strictLong
+import io.merman.internal.strictNonEmptyString
 import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.MemScope

@@ -1,7 +1,10 @@
 @file:OptIn(ExperimentalWasmJsInterop::class)
 
-package io.merman
+package io.merman.internal.bridge
 
+import io.merman.MermanException
+import io.merman.MermanTextMeasurer
+import io.merman.internal.MermanBindingMetadataId
 import kotlin.js.ExperimentalWasmJsInterop
 import kotlin.js.JsAny
 import kotlin.js.JsModule

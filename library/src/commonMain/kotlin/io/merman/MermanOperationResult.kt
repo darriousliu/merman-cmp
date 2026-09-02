@@ -1,5 +1,7 @@
 package io.merman
 
+import io.merman.internal.decodeMermanOperationMetadata
+
 /** Complete binary-safe result envelope returned by a catalog operation. */
 class MermanOperationResult internal constructor(
     val operationId: String,

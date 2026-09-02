@@ -1,5 +1,7 @@
 package io.merman
 
+import io.merman.internal.MermanBindingOperationId
+
 /**
  * Reusable Android engine with immutable constructor-owned services.
  *

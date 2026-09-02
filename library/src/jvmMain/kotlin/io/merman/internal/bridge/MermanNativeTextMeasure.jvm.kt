@@ -1,9 +1,17 @@
-package io.merman
+package io.merman.internal.bridge
 
 import com.sun.jna.Callback
 import com.sun.jna.CallbackReference
 import com.sun.jna.Pointer
 import com.sun.jna.Structure
+import io.merman.MermanException
+import io.merman.MermanTextDirection
+import io.merman.MermanTextMeasureRequest
+import io.merman.MermanTextMeasurementOperation
+import io.merman.MermanTextMeasurementPhase
+import io.merman.MermanTextMeasurer
+import io.merman.MermanTextWhiteSpace
+import io.merman.MermanTextWrapMode
 
 /**
  * JNA mapping of `MermanNativeTextMeasureRequest`.

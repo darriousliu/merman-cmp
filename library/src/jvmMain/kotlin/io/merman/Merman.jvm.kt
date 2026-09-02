@@ -1,5 +1,9 @@
 package io.merman
 
+import io.merman.internal.MermanBindingMetadataId
+import io.merman.internal.MermanBindingOperationId
+import io.merman.internal.bridge.MermanNativeRuntime
+
 /** Stateless JVM entry point backed by the desktop native-C ABI. */
 actual object Merman {
     actual val TRANSPORT_API_VERSION: Int = 3

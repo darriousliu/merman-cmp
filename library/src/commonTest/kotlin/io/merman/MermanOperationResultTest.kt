@@ -1,10 +1,11 @@
 package io.merman
 
-import kotlinx.serialization.json.JsonPrimitive
+import io.merman.internal.decodeMermanOperationMetadata
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlinx.serialization.json.JsonPrimitive
 
 class MermanOperationResultTest {
     @Test

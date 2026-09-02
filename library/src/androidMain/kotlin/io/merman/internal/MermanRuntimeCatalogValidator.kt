@@ -1,5 +1,8 @@
-package io.merman
+package io.merman.internal
 
+import io.merman.MERMAN_BINDING_OPTIONS_SCHEMA_VERSION
+import io.merman.MermanException
+import io.merman.MermanTextMeasurementOperation
 import org.json.JSONArray
 import org.json.JSONObject
 

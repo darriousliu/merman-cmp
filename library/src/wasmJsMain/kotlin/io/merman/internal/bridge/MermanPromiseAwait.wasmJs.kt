@@ -1,4 +1,4 @@
-package io.merman
+package io.merman.internal.bridge
 
 import kotlinx.coroutines.await
 import kotlin.js.JsAny

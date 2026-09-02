@@ -2,6 +2,14 @@
 
 package io.merman
 
+import io.merman.internal.MermanBindingMetadataId
+import io.merman.internal.bridge.awaitMerman
+import io.merman.internal.bridge.initMermanWeb
+import io.merman.internal.bridge.mermanWebMetadataJson
+import io.merman.internal.bridge.mermanWebPackageVersion
+import io.merman.internal.bridge.mermanWebRenderSceneJson
+import io.merman.internal.bridge.mermanWebRuntimeCatalogJson
+import io.merman.internal.bridge.mermanWebTransportApiVersion
 import kotlin.js.ExperimentalWasmJsInterop
 import kotlin.js.JsAny
 import kotlin.js.Promise

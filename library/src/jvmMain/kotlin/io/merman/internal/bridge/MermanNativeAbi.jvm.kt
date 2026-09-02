@@ -1,4 +1,4 @@
-package io.merman
+package io.merman.internal.bridge
 
 import com.sun.jna.Function
 import com.sun.jna.IntegerType
@@ -8,6 +8,11 @@ import com.sun.jna.NativeLibrary
 import com.sun.jna.Pointer
 import com.sun.jna.Structure
 import com.sun.jna.ptr.LongByReference
+import io.merman.Merman
+import io.merman.MermanEngineServices
+import io.merman.MermanException
+import io.merman.MermanOperationResult
+import io.merman.internal.MermanBindingOperationId
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.Locale

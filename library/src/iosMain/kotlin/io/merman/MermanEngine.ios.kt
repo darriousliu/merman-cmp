@@ -1,5 +1,8 @@
 package io.merman
 
+import io.merman.internal.MermanBindingOperationId
+import io.merman.internal.bridge.MermanNativeBridge
+import io.merman.internal.bridge.MermanNativeTextMeasureBridge
 import kotlin.concurrent.atomics.AtomicLong
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 

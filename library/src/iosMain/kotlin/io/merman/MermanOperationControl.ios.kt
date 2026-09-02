@@ -1,5 +1,6 @@
 package io.merman
 
+import io.merman.internal.bridge.MermanNativeBridge
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.AtomicLong
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
