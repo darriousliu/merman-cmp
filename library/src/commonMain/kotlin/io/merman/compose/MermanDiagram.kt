@@ -13,6 +13,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import io.merman.Merman
+import io.merman.MermanEngine
+import io.merman.MermanEngineServices
 import io.merman.scene.MermanScene
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -38,16 +40,25 @@ fun MermanDiagram(
         Text(error.message ?: "Unable to render Mermaid diagram")
     },
 ) {
+    val textMeasurer = rememberMermanTextMeasurer()
     var state by remember(source, optionsJson) {
         mutableStateOf<MermanDiagramState>(MermanDiagramState.Loading)
     }
 
-    LaunchedEffect(source, optionsJson) {
+    LaunchedEffect(source, optionsJson, textMeasurer) {
         state = MermanDiagramState.Loading
         state = try {
             Merman.initialize()
             val scene = withContext(Dispatchers.Default) {
-                MermanScene.decode(Merman.renderSceneJson(source, optionsJson))
+                // Rust lays the diagram out before anything is painted, so it measures labels
+                // through the same Compose text stack the canvas draws with. Without this the
+                // engine falls back to a font-agnostic estimate and labels overflow their boxes.
+                MermanEngine(
+                    optionsJson = optionsJson,
+                    services = MermanEngineServices(textMeasurer = textMeasurer),
+                ).use { engine ->
+                    MermanScene.decode(engine.renderSceneJson(source))
+                }
             }
             MermanDiagramState.Ready(scene)
         } catch (cancelled: CancellationException) {

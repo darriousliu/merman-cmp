@@ -7,8 +7,11 @@ actual class MermanEngine actual constructor(
 ) : AutoCloseable {
     private val lifecycleLock = Any()
 
+    /** Retains the host callback trampolines the native engine borrows for its whole lifetime. */
+    private val nativeEngine = MermanNativeRuntime.createEngine(optionsJson, services)
+
     @Volatile
-    private var token: Long = MermanNativeRuntime.createEngine(optionsJson, services)
+    private var token: Long = nativeEngine.value
 
     actual fun execute(
         operationId: String,

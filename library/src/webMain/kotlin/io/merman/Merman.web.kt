@@ -70,6 +70,15 @@ actual object Merman {
     actual fun renderSceneJson(source: String, optionsJson: String?): String =
         initializedCall("render a native scene") { mermanWebRenderSceneJson(source, optionsJson) }
 
+    /** Renders a scene whose layout is measured by [textMeasurer] instead of the built-in model. */
+    internal fun renderSceneJson(
+        source: String,
+        optionsJson: String?,
+        textMeasurer: MermanTextMeasurer,
+    ): String = initializedCall("render a host-measured native scene") {
+        mermanWebRenderSceneJson(source, optionsJson, textMeasurer)
+    }
+
     actual fun renderAscii(source: String, optionsJson: String?): String =
         throw unsupportedOperation("ASCII output")
 

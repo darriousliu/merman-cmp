@@ -6,10 +6,16 @@ actual class MermanEngine actual constructor(
 ) : AutoCloseable {
     private var closed = false
 
+    /**
+     * Installed for the duration of each scene render rather than for the engine's lifetime: the
+     * Web transport has no persistent native engine to own the callback.
+     */
+    private val textMeasurer: MermanTextMeasurer? = services?.textMeasurer
+
     init {
-        if (services != null) {
+        if (services?.iconPackSet != null) {
             throw MermanException.unsupportedOperation(
-                "The Web transport does not expose persistent constructor-owned services.",
+                "The Web transport does not expose constructor-owned icon registries.",
             )
         }
     }
@@ -43,7 +49,8 @@ actual class MermanEngine actual constructor(
 
     actual fun renderSceneJson(source: String, optionsJson: String?): String {
         ensureOpen()
-        return Merman.renderSceneJson(source, effective(optionsJson))
+        val measurer = textMeasurer ?: return Merman.renderSceneJson(source, effective(optionsJson))
+        return Merman.renderSceneJson(source, effective(optionsJson), measurer)
     }
 
     actual fun renderAscii(source: String, optionsJson: String?): String {

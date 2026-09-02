@@ -16,7 +16,7 @@ private const val NATIVE_ABI_VERSION = 3
 private const val NATIVE_MINIMUM_PREFIX_LAYOUT_DIGEST =
     "sha256:623c099f91282a88bf4d4e9cc7cdf728fc39c3b71a3ae7392007dd74f2b6ab41"
 
-private const val NATIVE_STATUS_OK = 0
+internal const val NATIVE_STATUS_OK = 0
 
 private object NativeOperation {
     private val codes = mapOf(
@@ -342,6 +342,17 @@ private data class OwnedNativeResult(
     val metadataOrErrorJson: ByteArray,
 )
 
+/**
+ * A live native engine token plus the host callback trampolines it borrows.
+ *
+ * Native code keeps raw function pointers into [textMeasure], so the bridge must outlive the
+ * engine; holding it here ties both lifetimes to the owning [MermanEngine].
+ */
+internal class MermanNativeEngineToken(
+    val value: Long,
+    @Suppress("unused") private val textMeasure: MermanNativeTextMeasureBridge?,
+)
+
 /** Process-wide ABI-v3 bridge. The native library and its function table live for the JVM lifetime. */
 internal object MermanNativeRuntime {
     private val native: NativeFunctions by lazy(LazyThreadSafetyMode.SYNCHRONIZED, ::discover)
@@ -372,20 +383,20 @@ internal object MermanNativeRuntime {
         )
     }
 
-    fun createEngine(optionsJson: String?, services: MermanEngineServices?): Long {
-        if (services?.textMeasurer != null) {
-            throw MermanException.unsupportedOperation(
-                "The JVM native-C transport does not support host text measurement callbacks",
-            )
-        }
+    fun createEngine(
+        optionsJson: String?,
+        services: MermanEngineServices?,
+    ): MermanNativeEngineToken {
+        val textMeasure = services?.textMeasurer?.let(::MermanNativeTextMeasureBridge)
         val iconPackSet = services?.iconPackSet
-        return if (iconPackSet == null) {
-            createEngineWithoutIconPacks(optionsJson)
+        val token = if (iconPackSet == null) {
+            createEngineWithoutIconPacks(optionsJson, textMeasure)
         } else {
             iconPackSet.withBorrowedPacks { packJson, registrationNames ->
-                createEngineWithIconPacks(optionsJson, packJson, registrationNames)
+                createEngineWithIconPacks(optionsJson, packJson, registrationNames, textMeasure)
             }
         }
+        return MermanNativeEngineToken(token, textMeasure)
     }
 
     fun execute(
@@ -477,12 +488,15 @@ internal object MermanNativeRuntime {
         }
     }
 
-    private fun createEngineWithoutIconPacks(optionsJson: String?): Long {
+    private fun createEngineWithoutIconPacks(
+        optionsJson: String?,
+        textMeasureBridge: MermanNativeTextMeasureBridge?,
+    ): Long {
         val borrowedOptions = BorrowedUtf8(optionsJson)
         val config = MermanNativeEngineConfig().apply {
             structSize = size()
             this.optionsJson = borrowedOptions.slice
-            textMeasure = null
+            textMeasure = textMeasureBridge?.functionPointer
             textMeasureUserData = null
             write()
         }
@@ -501,6 +515,7 @@ internal object MermanNativeRuntime {
         optionsJson: String?,
         packJson: Array<String>,
         registrationNames: Array<String?>,
+        textMeasureBridge: MermanNativeTextMeasureBridge?,
     ): Long {
         if (packJson.size != registrationNames.size) {
             throw MermanException.internalContract(
@@ -511,7 +526,7 @@ internal object MermanNativeRuntime {
         val engineConfig = MermanNativeEngineConfig().apply {
             structSize = size()
             this.optionsJson = borrowedOptions.slice
-            textMeasure = null
+            textMeasure = textMeasureBridge?.functionPointer
             textMeasureUserData = null
         }
 

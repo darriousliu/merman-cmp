@@ -11,14 +11,23 @@ actual class MermanEngine actual constructor(
 ) : AutoCloseable {
     private val token: AtomicLong
 
+    /** Borrowed by the native engine through `text_measure_user_data`; released by [close]. */
+    private val textMeasure: MermanNativeTextMeasureBridge?
+
     init {
-        if (services != null) {
+        if (services?.iconPackSet != null) {
             throw MermanException.unsupportedOperation(
-                "iOS native icon registries and host text-measurement callbacks are not yet supported",
+                "iOS native icon registries are not yet supported",
             )
         }
         Merman.ensureNativeReady()
-        token = AtomicLong(MermanNativeBridge.createEngine(optionsJson).toLong())
+        textMeasure = services?.textMeasurer?.let(::MermanNativeTextMeasureBridge)
+        token = try {
+            AtomicLong(MermanNativeBridge.createEngine(optionsJson, textMeasure).toLong())
+        } catch (failure: Throwable) {
+            textMeasure?.dispose()
+            throw failure
+        }
     }
 
     actual fun execute(
@@ -131,6 +140,8 @@ actual class MermanEngine actual constructor(
             val status = MermanNativeBridge.tryCloseEngine(current.toULong())
             if (status == MermanNativeBridge.STATUS_OK) {
                 token.store(CLOSED_TOKEN)
+                // Only safe once the engine that borrowed the callback is gone.
+                textMeasure?.dispose()
                 return
             }
 

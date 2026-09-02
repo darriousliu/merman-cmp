@@ -20,6 +20,15 @@ private external object MermanWebModule {
     fun supportedThemes(): JsAny?
     fun renderSceneJson(source: String): String
     fun renderSceneJson(source: String, options: String): String
+    // The measurer precedes the options JSON, and options are omitted rather than passed as
+    // `null`: the facade only treats `undefined` as absent and would encode `null` as the
+    // literal options document `"null"`.
+    fun renderSceneJsonWithTextMeasurer(source: String, measurer: (JsAny) -> JsAny): String
+    fun renderSceneJsonWithTextMeasurer(
+        source: String,
+        measurer: (JsAny) -> JsAny,
+        options: String,
+    ): String
 }
 
 internal fun initMermanWeb(): Promise<JsAny?> = MermanWebModule.initMerman()
@@ -50,6 +59,19 @@ internal fun mermanWebRenderSceneJson(source: String, optionsJson: String?): Str
     } else {
         MermanWebModule.renderSceneJson(source, optionsJson)
     }
+
+internal fun mermanWebRenderSceneJson(
+    source: String,
+    optionsJson: String?,
+    measurer: MermanTextMeasurer,
+): String {
+    val callback = measurer.asWebCallback()
+    return if (optionsJson == null) {
+        MermanWebModule.renderSceneJsonWithTextMeasurer(source, callback)
+    } else {
+        MermanWebModule.renderSceneJsonWithTextMeasurer(source, callback, optionsJson)
+    }
+}
 
 @Suppress("UNUSED_PARAMETER")
 private fun stringifyMermanWebValue(value: JsAny?): String =

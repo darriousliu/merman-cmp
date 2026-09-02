@@ -178,13 +178,16 @@ internal object MermanNativeBridge {
         payload.metadataJson
     }
 
-    internal fun createEngine(optionsJson: String?): ULong = memScoped {
+    internal fun createEngine(
+        optionsJson: String?,
+        textMeasure: MermanNativeTextMeasureBridge?,
+    ): ULong = memScoped {
         val config = alloc<MermanNativeEngineConfig>()
         memset(config.ptr, 0, sizeOf<MermanNativeEngineConfig>().toULong())
         config.struct_size = sizeOf<MermanNativeEngineConfig>().toUInt()
         fillSlice(config.options_json, optionsJson)
-        config.text_measure = null
-        config.text_measure_user_data = null
+        config.text_measure = textMeasure?.callback
+        config.text_measure_user_data = textMeasure?.userData
 
         val engine = alloc<ULongVar>()
         engine.value = 0uL

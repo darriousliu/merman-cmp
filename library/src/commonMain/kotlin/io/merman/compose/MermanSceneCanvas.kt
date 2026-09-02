@@ -26,7 +26,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -425,18 +424,6 @@ private fun SceneTransform.map(point: ScenePoint): ScenePoint = ScenePoint(
     x = scaleX * point.x + skewX * point.y + translateX,
     y = skewY * point.x + scaleY * point.y + translateY,
 )
-
-private fun List<String>.sceneFontFamily(): FontFamily {
-    val normalized = joinToString(",").lowercase()
-    return when {
-        "mono" in normalized || "typewriter" in normalized -> FontFamily.Monospace
-        "serif" in normalized && "sans-serif" !in normalized -> FontFamily.Serif
-        "cursive" in normalized || "script" in normalized -> FontFamily.Cursive
-        else -> FontFamily.SansSerif
-    }
-}
-
-private fun String.sceneFontFamily(): FontFamily = listOf(this).sceneFontFamily()
 
 private fun Int.codePointString(): String? = when {
     this !in 0..0x10FFFF || this in 0xD800..0xDFFF -> null
