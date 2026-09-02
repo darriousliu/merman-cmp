@@ -55,7 +55,7 @@ assert_recipe_field default-features "false"
 assert_recipe_field target "merman_android_jni"
 assert_recipe_field target-kinds "cdylib"
 assert_recipe_field crate-types "cdylib"
-assert_recipe_field features "analysis,ascii,layout-cytoscape,layout-elk,math,scene"
+assert_recipe_field features "layout-cytoscape,layout-elk,math,scene"
 assert_recipe_field triples "aarch64-linux-android,x86_64-linux-android"
 
 if [[ "${MERMAN_CHECK_RECIPE_ONLY:-false}" == "true" ]]; then

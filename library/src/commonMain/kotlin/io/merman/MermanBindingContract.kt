@@ -192,15 +192,14 @@ internal val MERMAN_BINDING_OPERATION_EXPECTATIONS: List<MermanBindingOperationE
 )
 
 internal val MERMAN_ANDROID_ARTIFACT_EXPECTATION = MermanBindingArtifactExpectation(
-    capabilityIds = listOf("analysis", "ascii", "layout-cytoscape", "layout-elk", "math", "scene"),
-    outputIds = listOf("ascii", "scene"),
+    capabilityIds = listOf("layout-cytoscape", "layout-elk", "math", "scene"),
+    outputIds = listOf("scene"),
     systemAdapterIds = listOf(),
-    operationIds = listOf("analysis-facts-json", "analysis-json", "ascii", "document-analysis-facts-json", "document-analysis-json", "scene-json", "semantic-json", "validation-json"),
-    metadataIds = listOf("ascii-capabilities", "diagram-family-capabilities", "lint-rule-catalog", "presentation-catalog", "supported-diagrams", "supported-themes"),
+    operationIds = listOf("scene-json", "semantic-json"),
+    metadataIds = listOf("diagram-family-capabilities", "presentation-catalog", "supported-diagrams", "supported-themes"),
 )
 
 internal val MERMAN_ANDROID_OUTPUT_CONTRACT_JSON_BY_ID: Map<String, String> = mapOf(
-    "ascii" to "{\"id\":\"ascii\",\"media_type\":\"text/plain; charset=utf-8\",\"system_fonts\":null,\"embedded_images\":null}",
     "scene" to "{\"id\":\"scene\",\"media_type\":\"application/vnd.merman.scene+json\",\"system_fonts\":null,\"embedded_images\":null}",
 )
 

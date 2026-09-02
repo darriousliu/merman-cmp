@@ -50,7 +50,7 @@ assert_recipe_field default-features "false"
 assert_recipe_field target "merman_ffi"
 assert_recipe_field target-kinds "cdylib,rlib,staticlib"
 assert_recipe_field crate-types "cdylib,rlib,staticlib"
-assert_recipe_field features "analysis,ascii,layout-cytoscape,layout-elk,math,scene"
+assert_recipe_field features "layout-cytoscape,layout-elk,math,scene"
 assert_recipe_field triples "aarch64-apple-ios,aarch64-apple-ios-sim"
 
 if [[ "${MERMAN_CHECK_RECIPE_ONLY:-false}" == "true" ]]; then
