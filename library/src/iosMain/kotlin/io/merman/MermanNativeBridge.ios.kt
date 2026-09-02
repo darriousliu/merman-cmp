@@ -381,16 +381,44 @@ internal object MermanNativeBridge {
         }
         val metadataIds = catalog["metadata_ids"] as? JsonArray
             ?: throw MermanException.internalContract("native runtime metadata IDs are missing")
-        val advertisedMetadataIds = metadataIds.mapNotNull { element ->
-            (element as? kotlinx.serialization.json.JsonPrimitive)
-                ?.takeIf { it.isString }
-                ?.content
-        }.toSet()
-        if (!advertisedMetadataIds.containsAll(MERMAN_BINDING_METADATA_SPECS.keys)) {
+        val advertisedMetadataIds = metadataIds.stringValues()
+        val capabilityIds = (catalog["capabilities"] as? JsonObject)
+            ?.get("capability_ids")
+            ?.let { it as? JsonArray }
+            ?.stringValues()
+            ?: throw MermanException.internalContract(
+                "native runtime catalog capability IDs are missing",
+            )
+
+        // Metadata is capability-gated, and this artifact compiles a Scene-only feature set, so an
+        // ID only has to be advertised when the capability that produces it is present.
+        for (id in advertisedMetadataIds) {
+            val spec = MERMAN_BINDING_METADATA_SPECS[id]
+                ?: throw MermanException.internalContract(
+                    "native runtime catalog advertises unknown metadata ID `$id`",
+                )
+            val requiredCapability = spec.requiredCapabilityId ?: continue
+            if (requiredCapability !in capabilityIds) {
+                throw MermanException.internalContract(
+                    "native runtime metadata `$id` requires capability `$requiredCapability`",
+                )
+            }
+        }
+        val missing = MERMAN_BINDING_METADATA_SPECS.values
+            .filter { spec ->
+                val required = spec.requiredCapabilityId
+                (required == null || required in capabilityIds) && spec.id !in advertisedMetadataIds
+            }
+            .map(MermanBindingMetadataSpec::id)
+        if (missing.isNotEmpty()) {
             throw MermanException.internalContract(
-                "native runtime catalog omits generated metadata IDs",
+                "native runtime catalog omits available metadata IDs ${missing.joinToString()}",
             )
         }
+    }
+
+    private fun JsonArray.stringValues(): Set<String> = mapNotNullTo(mutableSetOf()) { element ->
+        (element as? JsonPrimitive)?.takeIf(JsonPrimitive::isString)?.content
     }
 
     private fun requireDiscoveryPayload(payload: NativePayload, label: String) {
