@@ -13,6 +13,7 @@ import io.merman.scene.MermanScene
 import io.merman.scene.SceneColor
 import io.merman.scene.SceneCommand
 import io.merman.scene.ScenePaint
+import io.merman.scene.enclosingElements
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -33,21 +34,19 @@ class MermanJvmIntegrationTest {
         val scene = MermanScene.decode(json)
 
         assertTrue(scene.commands.any { it is SceneCommand.DrawPath })
-        assertTrue(
-            scene.commands.filterIsInstance<SceneCommand.DrawText>()
-                .flatMap { it.lines }
-                .flatMap { it.runs }
-                .any { it.text == "Compose" },
-        )
+        assertTrue(scene.textRuns().any { it == "Compose" })
         assertFalse(json.contains("<svg"))
         assertFalse(json.contains("foreignObject"))
-        assertContains(Merman.runtimeCatalogJson(), "\"scene\"")
-        assertFalse(Merman.runtimeCatalogJson().contains("\"png\""))
-        assertFalse(Merman.runtimeCatalogJson().contains("\"svg\""))
+        val catalog = Merman.runtimeCatalogJson()
+        assertContains(catalog, "\"scene\"")
+        // The Scene is projected from the resvg-safe SVG, so the SVG renderer stays compiled
+        // while raster exports do not.
+        assertContains(catalog, "\"svg\"")
+        assertFalse(catalog.contains("\"png\""))
     }
 
     @Test
-    fun ratexMathIsEmittedAsSceneCommands() {
+    fun mathLabelsStayTextRunsWithoutInlineSvg() {
         val json = Merman.renderSceneJson(
             """flowchart LR
                 A["Energy ${'$'}${'$'}E=mc^2${'$'}${'$'}"] --> B[Done]
@@ -56,8 +55,10 @@ class MermanJvmIntegrationTest {
         val scene = MermanScene.decode(json)
 
         assertTrue(scene.commands.any { it is SceneCommand.DrawPath })
+        assertTrue(scene.textRuns().any { "Energy" in it })
         assertFalse(scene.commands.any { it is SceneCommand.DrawGlyph })
         assertFalse(json.contains("<svg"))
+        assertFalse(json.contains("foreignObject"))
     }
 
     @Test
@@ -72,12 +73,12 @@ class MermanJvmIntegrationTest {
                     classDef platform fill:#fef3c7,stroke:#d97706,color:#78350f
                     class Merman engine
                     class Android platform
+                    click Android "https://example.com/android" "Android tooltip"
                 """.trimIndent(),
             ),
         )
 
-        val mermanNode = scene.commands.filterIsInstance<SceneCommand.DrawPath>()
-            .first { it.element?.id == "Merman" && it.element.role == "node" }
+        val mermanNode = scene.nodeShape("Merman")
         assertEquals(
             ScenePaint.Solid(SceneColor(0xdb, 0xea, 0xfe, 0xff)),
             mermanNode.fill,
@@ -89,18 +90,18 @@ class MermanJvmIntegrationTest {
         assertEquals(2.0, mermanNode.stroke?.width)
 
         val mermanLabel = scene.commands.filterIsInstance<SceneCommand.DrawText>()
-            .first { it.element?.id == "Merman" && it.element.role == "node-label" }
-        assertEquals(
-            ScenePaint.Solid(SceneColor(0x1e, 0x3a, 0x8a, 0xff)),
-            mermanLabel.lines.first().runs.first().fill,
-        )
+            .flatMap { it.lines }
+            .flatMap { it.runs }
+            .first { it.text == "Merman" }
+        assertEquals(ScenePaint.Solid(SceneColor(0x1e, 0x3a, 0x8a, 0xff)), mermanLabel.fill)
 
-        val androidNode = scene.commands.filterIsInstance<SceneCommand.DrawPath>()
-            .first { it.element?.id == "Android" && it.element.role == "node" }
         assertEquals(
             ScenePaint.Solid(SceneColor(0xfe, 0xf3, 0xc7, 0xff)),
-            androidNode.fill,
+            scene.nodeShape("Android").fill,
         )
+        val androidElement = scene.nodeElement("Android")
+        assertEquals("https://example.com/android", androidElement.link)
+        assertEquals("Android tooltip", androidElement.tooltip)
     }
 
     @Test
@@ -175,4 +176,27 @@ class MermanJvmIntegrationTest {
             "Scene unexpectedly collapsed into a black block",
         )
     }
+}
+
+private fun MermanScene.textRuns(): List<String> =
+    commands.filterIsInstance<SceneCommand.DrawText>()
+        .flatMap { it.lines }
+        .flatMap { it.runs }
+        .map { it.text }
+
+/** Element metadata of the group that wraps the flowchart node `nodeId`. */
+private fun MermanScene.nodeElement(nodeId: String) =
+    enclosingElements().first { element ->
+        element?.role == "node" && element.id.contains("flowchart-$nodeId-")
+    }!!
+
+/** The first shape drawn inside the flowchart node `nodeId`. */
+private fun MermanScene.nodeShape(nodeId: String): SceneCommand.DrawPath {
+    val elements = enclosingElements()
+    return commands.withIndex().first { (index, command) ->
+        val element = elements[index]
+        command is SceneCommand.DrawPath &&
+            element?.role == "node" &&
+            element.id.contains("flowchart-$nodeId-")
+    }.value as SceneCommand.DrawPath
 }

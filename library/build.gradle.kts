@@ -135,6 +135,8 @@ kotlin {
         }
 
         val webMain by getting {
+            // Browser targets draw through Skiko as well, so they share the Skia image decoder.
+            dependsOn(skikoMain)
             dependencies {
                 implementation(npm("@mermanjs/web-scene", project.version.toString()))
             }

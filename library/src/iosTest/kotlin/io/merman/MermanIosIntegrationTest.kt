@@ -4,6 +4,7 @@ import io.merman.scene.MermanScene
 import io.merman.scene.SceneColor
 import io.merman.scene.SceneCommand
 import io.merman.scene.ScenePaint
+import io.merman.scene.enclosingElements
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -23,8 +24,13 @@ class MermanIosIntegrationTest {
         )
         val scene = MermanScene.decode(json)
 
-        val mermanNode = scene.commands.filterIsInstance<SceneCommand.DrawPath>()
-            .first { it.element?.id == "Merman" && it.element.role == "node" }
+        val elements = scene.enclosingElements()
+        val mermanNode = scene.commands.withIndex().first { (index, command) ->
+            val element = elements[index]
+            command is SceneCommand.DrawPath &&
+                element?.role == "node" &&
+                element.id.contains("flowchart-Merman-")
+        }.value as SceneCommand.DrawPath
         assertEquals(
             ScenePaint.Solid(SceneColor(0xdb, 0xea, 0xfe, 0xff)),
             mermanNode.fill,
@@ -36,15 +42,17 @@ class MermanIosIntegrationTest {
         assertEquals(2.0, mermanNode.stroke?.width)
 
         val mermanLabel = scene.commands.filterIsInstance<SceneCommand.DrawText>()
-            .first { it.element?.id == "Merman" && it.element.role == "node-label" }
-        assertEquals(
-            ScenePaint.Solid(SceneColor(0x1e, 0x3a, 0x8a, 0xff)),
-            mermanLabel.lines.first().runs.first().fill,
-        )
+            .flatMap { it.lines }
+            .flatMap { it.runs }
+            .first { it.text == "Merman" }
+        assertEquals(ScenePaint.Solid(SceneColor(0x1e, 0x3a, 0x8a, 0xff)), mermanLabel.fill)
 
         assertTrue(scene.commands.any { it is SceneCommand.DrawPath })
         assertTrue(scene.commands.any { it is SceneCommand.DrawText })
         assertFalse(json.contains("<svg"))
-        assertTrue(Merman.runtimeCatalogJson().contains("\"scene\""))
+        assertFalse(json.contains("foreignObject"))
+        val catalog = Merman.runtimeCatalogJson()
+        assertTrue(catalog.contains("\"scene\""))
+        assertTrue(catalog.contains("\"svg\""))
     }
 }

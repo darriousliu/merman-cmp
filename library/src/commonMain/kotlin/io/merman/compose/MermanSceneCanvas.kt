@@ -2,11 +2,13 @@ package io.merman.compose
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -44,6 +46,7 @@ import io.merman.scene.SceneStroke
 import io.merman.scene.SceneStrokeCap
 import io.merman.scene.SceneStrokeJoin
 import io.merman.scene.SceneTextAnchor
+import io.merman.scene.SceneTextBaseline
 import io.merman.scene.SceneTextLine
 import io.merman.scene.SceneTextRun
 import io.merman.scene.SceneTransform
@@ -56,6 +59,7 @@ fun MermanSceneCanvas(
     modifier: Modifier = Modifier,
 ) {
     val textMeasurer = rememberTextMeasurer(cacheSize = 128)
+    val images = remember(scene) { decodeSceneImages(scene) }
     Canvas(modifier = modifier) {
         scene.background?.let { drawRect(it.composeColor) }
         val viewport = scene.viewport
@@ -72,7 +76,7 @@ fun MermanSceneCanvas(
             translate(translatedX, translatedY)
             scale(fitScale, fitScale, pivot = Offset.Zero)
         }) {
-            SceneCommandPainter(this, scene.commands, textMeasurer).drawAll()
+            SceneCommandPainter(this, scene.commands, textMeasurer, images).drawAll()
         }
     }
 }
@@ -81,6 +85,7 @@ private class SceneCommandPainter(
     private val scope: DrawScope,
     private val commands: List<SceneCommand>,
     private val textMeasurer: TextMeasurer,
+    private val images: Map<String, ImageBitmap>,
 ) {
     fun drawAll() {
         val consumed = drawRange(start = 0, inheritedOpacity = 1f, blendMode = BlendMode.SrcOver)
@@ -106,7 +111,7 @@ private class SceneCommandPainter(
                         transform(command.transform.composeMatrix())
                         command.clipPath?.let { clipPath(it.composePath()) }
                     }) {
-                        next = SceneCommandPainter(this, commands, textMeasurer).drawRange(
+                        next = SceneCommandPainter(this, commands, textMeasurer, images).drawRange(
                             start = index + 1,
                             inheritedOpacity = inheritedOpacity * command.opacity.safeAlpha(),
                             blendMode = command.blendMode.composeBlendMode,
@@ -137,9 +142,10 @@ private class SceneCommandPainter(
                     scope.drawSceneGlyph(command, textMeasurer, inheritedOpacity, blendMode)
                     index += 1
                 }
-                is SceneCommand.DrawImage -> throw MermanSceneException(
-                    "Unsupported Merman Scene feature: embedded image `${command.resourceId}`",
-                )
+                is SceneCommand.DrawImage -> {
+                    scope.drawSceneImage(command, images, inheritedOpacity, blendMode)
+                    index += 1
+                }
             }
         }
         return index
@@ -208,14 +214,50 @@ private fun DrawScope.drawSceneTextLine(
         SceneTextAnchor.Middle -> layout.size.width / 2f
         SceneTextAnchor.End -> layout.size.width.toFloat()
     }
+    // The scene origin marks a baseline of the platform-shaped line box; convert it to the top
+    // edge that Compose expects.
+    val baselineOffset = when (line.baseline) {
+        SceneTextBaseline.Alphabetic -> layout.firstBaseline
+        SceneTextBaseline.Central -> layout.size.height / 2f
+        SceneTextBaseline.Hanging -> 0f
+        SceneTextBaseline.Ideographic -> layout.size.height.toFloat()
+    }
     drawText(
         textLayoutResult = layout,
         topLeft = Offset(
             x = line.origin.x.toFloat() - anchorOffset,
-            y = line.origin.y.toFloat() - layout.firstBaseline,
+            y = line.origin.y.toFloat() - baselineOffset,
         ),
         blendMode = blendMode,
     )
+}
+
+private fun DrawScope.drawSceneImage(
+    command: SceneCommand.DrawImage,
+    images: Map<String, ImageBitmap>,
+    inheritedOpacity: Float,
+    blendMode: BlendMode,
+) {
+    // Resources the platform codec rejected were dropped while decoding; draw nothing for them.
+    val image = images[command.resourceId] ?: return
+    val destination = command.destination
+    if (destination.width <= 0.0 || destination.height <= 0.0 || image.width == 0 || image.height == 0) {
+        return
+    }
+    withTransform({
+        translate(destination.x.toFloat(), destination.y.toFloat())
+        scale(
+            destination.width.toFloat() / image.width,
+            destination.height.toFloat() / image.height,
+            pivot = Offset.Zero,
+        )
+    }) {
+        drawImage(
+            image = image,
+            alpha = inheritedOpacity * command.opacity.safeAlpha(),
+            blendMode = blendMode,
+        )
+    }
 }
 
 private fun DrawScope.drawSceneGlyph(

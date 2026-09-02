@@ -26,8 +26,14 @@ data class MermanScene(
         }
         viewport.validate()
         var groupDepth = 0
+        val imageIds = resources.images.mapTo(hashSetOf()) { it.id }
         commands.forEachIndexed { index, command ->
             command.validate(index)
+            if (command is SceneCommand.DrawImage && command.resourceId !in imageIds) {
+                throw MermanSceneException(
+                    "Scene command $index references unknown image resource `${command.resourceId}`",
+                )
+            }
             when (command) {
                 is SceneCommand.PushGroup -> groupDepth += 1
                 SceneCommand.PopGroup -> {
@@ -240,14 +246,35 @@ enum class SceneTextAnchor {
     @SerialName("end") End,
 }
 
+/** Which part of the line box the text origin is attached to vertically. */
+@Serializable
+enum class SceneTextBaseline {
+    /** `origin.y` is the alphabetic baseline. */
+    @SerialName("alphabetic") Alphabetic,
+
+    /** `origin.y` is the vertical centre of the line box. */
+    @SerialName("central") Central,
+
+    /** `origin.y` is the top edge of the line box. */
+    @SerialName("hanging") Hanging,
+
+    /** `origin.y` is the bottom edge of the line box. */
+    @SerialName("ideographic") Ideographic,
+}
+
 @Serializable
 data class SceneTextLine(
     val origin: ScenePoint,
     val anchor: SceneTextAnchor,
+    /**
+     * Estimated line advance in scene units. Hosts shape text with their own fonts, so this is
+     * informative only.
+     */
     val advance: Double,
     val ascent: Double,
     val descent: Double,
     val runs: List<SceneTextRun> = emptyList(),
+    val baseline: SceneTextBaseline = SceneTextBaseline.Alphabetic,
 )
 
 @Serializable
@@ -340,6 +367,35 @@ data class SceneImageResource(
 
 @Serializable
 data class SceneResources(val images: List<SceneImageResource> = emptyList())
+
+/**
+ * Resolves, for every command, the element metadata that applies to it.
+ *
+ * Merman scenes attach ids, roles, tooltips, and links to the group that wraps a diagram element,
+ * while the paths and text inside that group usually carry no metadata of their own. The result
+ * is aligned with [MermanScene.commands]: an entry is the command's own metadata when present,
+ * otherwise the metadata of the nearest enclosing group, or `null` outside any annotated group.
+ */
+fun MermanScene.enclosingElements(): List<SceneElementMetadata?> {
+    val stack = ArrayDeque<SceneElementMetadata?>()
+    return commands.map { command ->
+        when (command) {
+            is SceneCommand.PushGroup -> {
+                val element = command.element ?: stack.lastOrNull()
+                stack.addLast(element)
+                element
+            }
+            SceneCommand.PopGroup -> {
+                stack.removeLastOrNull()
+                stack.lastOrNull()
+            }
+            is SceneCommand.DrawPath -> command.element ?: stack.lastOrNull()
+            is SceneCommand.DrawText -> command.element ?: stack.lastOrNull()
+            is SceneCommand.DrawImage -> command.element ?: stack.lastOrNull()
+            is SceneCommand.DrawGlyph -> stack.lastOrNull()
+        }
+    }
+}
 
 private fun SceneCommand.validate(index: Int) {
     fun requireOpacity(value: Double, field: String) {

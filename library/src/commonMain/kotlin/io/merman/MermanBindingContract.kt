@@ -108,10 +108,10 @@ internal val MERMAN_BINDING_CAPABILITY_SPECS: Map<String, MermanBindingCapabilit
     MermanBindingCapabilitySpec("editor", listOf()),
     MermanBindingCapabilitySpec("icons", listOf()),
     MermanBindingCapabilitySpec("jpeg", listOf()),
-    MermanBindingCapabilitySpec("layout-cytoscape", listOf()),
-    MermanBindingCapabilitySpec("layout-elk", listOf()),
+    MermanBindingCapabilitySpec("layout-cytoscape", listOf("svg")),
+    MermanBindingCapabilitySpec("layout-elk", listOf("svg")),
     MermanBindingCapabilitySpec("markdown", listOf()),
-    MermanBindingCapabilitySpec("math", listOf()),
+    MermanBindingCapabilitySpec("math", listOf("svg")),
     MermanBindingCapabilitySpec("network-icons", listOf()),
     MermanBindingCapabilitySpec("parallel-markdown", listOf()),
     MermanBindingCapabilitySpec("pdf", listOf()),
@@ -192,15 +192,16 @@ internal val MERMAN_BINDING_OPERATION_EXPECTATIONS: List<MermanBindingOperationE
 )
 
 internal val MERMAN_ANDROID_ARTIFACT_EXPECTATION = MermanBindingArtifactExpectation(
-    capabilityIds = listOf("layout-cytoscape", "layout-elk", "math", "scene"),
-    outputIds = listOf("scene"),
+    capabilityIds = listOf("layout-cytoscape", "layout-elk", "math", "scene", "svg"),
+    outputIds = listOf("scene", "svg"),
     systemAdapterIds = listOf(),
-    operationIds = listOf("scene-json", "semantic-json"),
+    operationIds = listOf("layout-json", "scene-json", "semantic-json", "svg", "svg-plan-json"),
     metadataIds = listOf("diagram-family-capabilities", "presentation-catalog", "supported-diagrams", "supported-themes"),
 )
 
 internal val MERMAN_ANDROID_OUTPUT_CONTRACT_JSON_BY_ID: Map<String, String> = mapOf(
     "scene" to "{\"id\":\"scene\",\"media_type\":\"application/vnd.merman.scene+json\",\"system_fonts\":null,\"embedded_images\":null}",
+    "svg" to "{\"id\":\"svg\",\"media_type\":\"image/svg+xml\",\"system_fonts\":null,\"embedded_images\":null}",
 )
 
 internal fun decodeMermanOperationMetadata(json: String): MermanOperationMetadata {
