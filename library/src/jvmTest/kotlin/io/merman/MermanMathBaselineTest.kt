@@ -3,11 +3,13 @@ package io.merman
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.createFontFamilyResolver
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
+import io.merman.compose.sceneFontFamily
 import io.merman.compose.sceneTextTop
 import io.merman.scene.MermanScene
 import io.merman.scene.SceneCommand
@@ -43,7 +45,8 @@ class MermanMathBaselineTest {
             text = line.runs.joinToString("") { it.text },
             style = TextStyle(
                 fontSize = line.runs.first().fontSize.toFloat().sp,
-                fontFamily = FontFamily.SansSerif,
+                fontFamily = line.runs.first().fontFamilies
+                    .sceneFontFamily(FontWeight.Normal, FontStyle.Normal),
             ),
             softWrap = false,
             maxLines = 1,

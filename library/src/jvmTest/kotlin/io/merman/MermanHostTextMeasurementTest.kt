@@ -3,16 +3,19 @@ package io.merman
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.createFontFamilyResolver
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import io.merman.compose.MermanComposeTextMeasurer
+import io.merman.compose.sceneFontFamily
 import io.merman.scene.MermanScene
 import io.merman.scene.SceneCommand
 import io.merman.scene.ScenePaint
 import io.merman.scene.ScenePathCommand
+import io.merman.scene.SceneTextRun
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -40,7 +43,7 @@ class MermanHostTextMeasurementTest {
     fun edgeLabelBackgroundFitsTheTextComposeDraws() {
         val scene = renderScene(MermanComposeTextMeasurer(composeMeasurer))
         val label = requireNotNull(scene.textLine("contains")) { "the edge label is missing" }
-        val drawnWidth = drawnWidth("contains", label.runs.first().fontSize)
+        val drawnWidth = drawnWidth("contains", label.runs.first())
 
         // The edge label's background rect is sized to the label alone, with no padding to hide a
         // measurement error, which is exactly why it was the first place text escaped its box.
@@ -66,7 +69,7 @@ class MermanHostTextMeasurementTest {
         val widestNode = requireNotNull(scene.nodeWidths().maxOrNull()) { "no node shapes" }
         lines.forEach { line ->
             val text = line.runs.joinToString("") { it.text }
-            val width = drawnWidth(text, line.runs.first().fontSize)
+            val width = drawnWidth(text, line.runs.first())
             assertTrue(
                 width <= widestNode + FIT_TOLERANCE_PX,
                 "line `$text` is $width wide but the widest node is only $widestNode",
@@ -106,9 +109,13 @@ class MermanHostTextMeasurementTest {
     ): MermanScene = MermanEngine(services = MermanEngineServices(textMeasurer = measurer))
         .use { engine -> MermanScene.decode(engine.renderSceneJson(source)) }
 
-    private fun drawnWidth(text: String, fontSize: Double): Double = composeMeasurer.measure(
+    /** Measures the way the canvas draws: same size, same resolved family. */
+    private fun drawnWidth(text: String, run: SceneTextRun): Double = composeMeasurer.measure(
         text = text,
-        style = TextStyle(fontSize = fontSize.toFloat().sp, fontFamily = FontFamily.SansSerif),
+        style = TextStyle(
+            fontSize = run.fontSize.toFloat().sp,
+            fontFamily = run.fontFamilies.sceneFontFamily(FontWeight.Normal, FontStyle.Normal),
+        ),
         softWrap = false,
         maxLines = 1,
     ).multiParagraph.getLineWidth(0).toDouble()

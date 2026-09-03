@@ -143,13 +143,17 @@ class MermanComposeTextMeasurer internal constructor(
         return layout.multiParagraph.getLineWidth(0).toDouble().coerceAtLeast(0.0)
     }
 
-    private fun textStyle(request: MermanTextMeasureRequest): TextStyle = TextStyle(
-        fontSize = fontSize(request).toFloat().sp,
-        fontWeight = request.fontWeight.sceneFontWeight(),
-        fontStyle = request.fontStyle.sceneFontStyle(),
-        fontFamily = request.fontFamily.sceneFontFamily(),
-        letterSpacing = request.letterSpacing.toFloat().sp,
-    )
+    private fun textStyle(request: MermanTextMeasureRequest): TextStyle {
+        val weight = request.fontWeight.sceneFontWeight()
+        val style = request.fontStyle.sceneFontStyle()
+        return TextStyle(
+            fontSize = fontSize(request).toFloat().sp,
+            fontWeight = weight,
+            fontStyle = style,
+            fontFamily = request.fontFamily.sceneFontFamily(weight, style),
+            letterSpacing = request.letterSpacing.toFloat().sp,
+        )
+    }
 
     private fun simpleBBoxHeight(request: MermanTextMeasureRequest): Double =
         if (trimHtmlWhitespace(request.text).isEmpty()) {

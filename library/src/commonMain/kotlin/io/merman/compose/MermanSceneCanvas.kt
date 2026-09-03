@@ -287,12 +287,14 @@ private fun SceneTextRun.spanStyle(scope: DrawScope, inheritedOpacity: Float): S
         if (underline) add(TextDecoration.Underline)
         if (strikeThrough) add(TextDecoration.LineThrough)
     }
+    val weight = FontWeight(fontWeight.coerceIn(1, 1000))
+    val style = if (italic) FontStyle.Italic else FontStyle.Normal
     return SpanStyle(
         color = color,
         fontSize = with(scope) { fontSize.toFloat().toSp() },
-        fontWeight = FontWeight(fontWeight.coerceIn(1, 1000)),
-        fontStyle = if (italic) FontStyle.Italic else FontStyle.Normal,
-        fontFamily = fontFamilies.sceneFontFamily(),
+        fontWeight = weight,
+        fontStyle = style,
+        fontFamily = fontFamilies.sceneFontFamily(weight, style),
         letterSpacing = with(scope) { letterSpacing.toFloat().toSp() },
         textDecoration = if (decorations.isEmpty()) null else TextDecoration.combine(decorations),
     )
