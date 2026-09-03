@@ -1,3 +1,5 @@
+@file:Suppress("UnstableApiUsage")
+
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -106,7 +108,7 @@ kotlin {
     applyDefaultHierarchyTemplate()
 
     sourceSets {
-        val commonMain by getting {
+        commonMain {
             dependencies {
                 implementation(libs.kotlin.stdlib)
                 implementation(libs.compose.runtime)
@@ -119,22 +121,22 @@ kotlin {
             }
         }
 
-        val skikoMain by creating {
-            dependsOn(commonMain)
+        val skikoMain = create("skikoMain") {
+            dependsOn(commonMain.get())
         }
 
-        val jvmMain by getting {
+        jvmMain {
             dependsOn(skikoMain)
             dependencies {
                 implementation(libs.jna)
             }
         }
 
-        val iosMain by getting {
+        iosMain {
             dependsOn(skikoMain)
         }
 
-        val webMain by getting {
+        webMain {
             // Browser targets draw through Skiko as well, so they share the Skia image decoder.
             dependsOn(skikoMain)
             dependencies {
@@ -142,7 +144,7 @@ kotlin {
             }
         }
 
-        val jvmTest by getting {
+        jvmTest {
             dependencies {
                 implementation(libs.kotlin.test)
                 runtimeOnly(compose.desktop.currentOs)
@@ -150,7 +152,7 @@ kotlin {
             }
         }
 
-        val commonTest by getting {
+        commonTest {
             dependencies {
                 implementation(libs.kotlin.test)
                 implementation(
@@ -159,7 +161,7 @@ kotlin {
             }
         }
 
-        named("androidDeviceTest") {
+        getByName("androidDeviceTest") {
             dependencies {
                 implementation(libs.androidx.core)
                 implementation(libs.androidx.espresso.core)

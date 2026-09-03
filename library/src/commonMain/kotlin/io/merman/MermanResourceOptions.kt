@@ -146,10 +146,9 @@ class MermanResourceOptionsBuilder(
 }
 
 class MermanResourceOptions(
-    profile: MermanResourceProfile? = null,
+    val profile: MermanResourceProfile? = null,
     limits: Map<MermanResourceOverrideId, Long> = emptyMap(),
 ) {
-    val profile: MermanResourceProfile? = profile
     val limits: Map<MermanResourceOverrideId, Long> = limits.toMap()
 
     init {

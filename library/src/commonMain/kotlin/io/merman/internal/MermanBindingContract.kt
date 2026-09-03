@@ -16,8 +16,8 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 
 internal const val MERMAN_RUNTIME_CATALOG_SCHEMA_VERSION: Int = 1
-internal const val MERMAN_RUNTIME_CATALOG_IDENTIFIER_PATTERN: String = "^[a-z0-9][a-z0-9-]*\$"
-internal const val MERMAN_RUNTIME_CATALOG_FIELD_IDENTIFIER_PATTERN: String = "^[a-z][a-z0-9_-]*\$"
+internal const val MERMAN_RUNTIME_CATALOG_IDENTIFIER_PATTERN: String = "^[a-z0-9][a-z0-9-]*$"
+internal const val MERMAN_RUNTIME_CATALOG_FIELD_IDENTIFIER_PATTERN: String = "^[a-z][a-z0-9_-]*$"
 internal val MERMAN_RUNTIME_CATALOG_IDENTIFIER_REGEX =
     Regex(MERMAN_RUNTIME_CATALOG_IDENTIFIER_PATTERN)
 internal val MERMAN_RUNTIME_CATALOG_FIELD_IDENTIFIER_REGEX =
@@ -239,8 +239,7 @@ internal fun decodeMermanOperationMetadata(json: String): MermanOperationMetadat
 }
 
 private fun decodeMermanOutputPlan(plan: JsonObject): MermanOutputPlan {
-    val kind = plan.requiredGeneratedString("kind")
-    return when (kind) {
+    return when (val kind = plan.requiredGeneratedString("kind")) {
         "raster" -> MermanRasterOutputPlan(
             requestedWidthPx = plan.requiredGeneratedDouble("requested_width_px"),
             requestedHeightPx = plan.requiredGeneratedDouble("requested_height_px"),
@@ -264,9 +263,7 @@ private fun decodeMermanOutputPlan(plan: JsonObject): MermanOutputPlan {
 
 private fun JsonObject.requiredGeneratedString(key: String): String {
     val value = strictNonEmptyString(key)
-    if (value == null) {
-        throw MermanException("Merman operation metadata field `$key` must be a non-empty string")
-    }
+        ?: throw MermanException("Merman operation metadata field `$key` must be a non-empty string")
     return value
 }
 
