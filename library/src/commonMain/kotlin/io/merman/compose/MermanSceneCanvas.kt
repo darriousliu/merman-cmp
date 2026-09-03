@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.drawText
@@ -212,42 +213,34 @@ private fun DrawScope.drawSceneTextLine(
         SceneTextAnchor.Middle -> layout.size.width / 2f
         SceneTextAnchor.End -> layout.size.width.toFloat()
     }
-    // Resolve the origin against the scene's own line metrics rather than Compose's line box.
-    // A line box carries platform leading and asymmetric ascent, so deriving `central` from it
-    // drops the text below where the engine placed it, and by a different amount on every text
-    // stack. The scene reports the ascent and descent the engine laid the diagram out with.
-    val baselineFromOrigin = line.baselineFromOrigin()
     drawText(
         textLayoutResult = layout,
         topLeft = Offset(
             x = line.origin.x.toFloat() - anchorOffset,
-            y = line.origin.y.toFloat() + baselineFromOrigin - layout.firstBaseline,
+            y = sceneTextTop(line.origin.y.toFloat(), line.baseline, layout),
         ),
         blendMode = blendMode,
     )
 }
 
 /**
- * How far below [SceneTextLine.origin] the alphabetic baseline sits, in scene units.
+ * Where the top edge of [layout] goes so that [originY] lands on the requested baseline.
  *
- * Scenes whose line metrics are missing or degenerate fall back to Merman's own `svg-like` model,
- * which is what its layout uses when it has nothing better.
+ * The origin is resolved against the drawn font's own ascent and descent, the way an SVG renderer
+ * resolves `dominant-baseline`. Merman anchors label plates and hoisted RaTeX boxes on the origin
+ * without consulting any font, so text only lines up with them when its own ascent/descent box is
+ * centred there too.
  */
-internal fun SceneTextLine.baselineFromOrigin(): Float {
-    val usableMetrics = ascent.isFinite() && descent.isFinite() && ascent + descent > 0.0
-    val ascentPx = if (usableMetrics) ascent else runs.first().fontSize * DEFAULT_ASCENT_EM
-    val descentPx = if (usableMetrics) descent else runs.first().fontSize * DEFAULT_DESCENT_EM
-    return when (baseline) {
-        SceneTextBaseline.Alphabetic -> 0.0
-        SceneTextBaseline.Central -> (ascentPx - descentPx) / 2.0
-        SceneTextBaseline.Hanging -> ascentPx
-        SceneTextBaseline.Ideographic -> -descentPx
-    }.toFloat()
+internal fun sceneTextTop(
+    originY: Float,
+    baseline: SceneTextBaseline,
+    layout: TextLayoutResult,
+): Float = when (baseline) {
+    SceneTextBaseline.Alphabetic -> originY - layout.firstBaseline
+    SceneTextBaseline.Central -> originY - (layout.getLineTop(0) + layout.getLineBottom(0)) / 2f
+    SceneTextBaseline.Hanging -> originY - layout.getLineTop(0)
+    SceneTextBaseline.Ideographic -> originY - layout.getLineBottom(0)
 }
-
-/** Merman's font-agnostic vertical model, mirrored for scenes that report no line metrics. */
-private const val DEFAULT_ASCENT_EM = 0.8
-private const val DEFAULT_DESCENT_EM = 0.2
 
 private fun DrawScope.drawSceneImage(
     command: SceneCommand.DrawImage,
