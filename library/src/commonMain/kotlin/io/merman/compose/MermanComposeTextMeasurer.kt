@@ -89,7 +89,7 @@ class MermanComposeTextMeasurer internal constructor(
         val lines = normalizedTextLines(request.text)
         return MermanTextMeasureResult.metrics(
             width = lines.maxOf { measureWidth(it, request) },
-            height = lines.size * fontSize(request) * lineHeightFactor(request.wrapMode),
+            height = lines.size * lineHeight(request),
             lineCount = lines.size.toLong(),
         )
     }
@@ -98,8 +98,7 @@ class MermanComposeTextMeasurer internal constructor(
         normalizedTextLines(request.text).maxOf { measureWidth(it, request) }
 
     private fun wrap(request: MermanTextMeasureRequest): WrappedMetrics {
-        val fontSize = fontSize(request)
-        val lineHeightFactor = lineHeightFactor(request.wrapMode)
+        val lineHeight = lineHeight(request)
         val htmlLike = request.wrapMode == MermanTextWrapMode.HTML_LIKE
         val rawLines = normalizedTextLines(request.text)
         val rawWidth = rawLines.maxOf { measureWidth(it, request) }
@@ -107,7 +106,7 @@ class MermanComposeTextMeasurer internal constructor(
         if (maxWidth == null || rawWidth <= maxWidth) {
             return WrappedMetrics(
                 width = rawWidth,
-                height = rawLines.size * fontSize * lineHeightFactor,
+                height = rawLines.size * lineHeight,
                 lineCount = rawLines.size,
                 rawWidth = rawWidth.takeIf { htmlLike },
             )
@@ -126,7 +125,7 @@ class MermanComposeTextMeasurer internal constructor(
             // Mermaid switches an overflowing HTML label to a fixed-width table, so breakable text
             // occupies the whole configured width instead of shrinking to its longest line.
             width = if (htmlLike) max(widest, maxWidth) else widest,
-            height = lineCount * fontSize * lineHeightFactor,
+            height = lineCount * lineHeight,
             lineCount = lineCount,
             rawWidth = rawWidth.takeIf { htmlLike },
         )
@@ -156,21 +155,19 @@ class MermanComposeTextMeasurer internal constructor(
     }
 
     private fun simpleBBoxHeight(request: MermanTextMeasureRequest): Double =
-        if (trimHtmlWhitespace(request.text).isEmpty()) {
-            0.0
-        } else {
-            fontSize(request) * SVG_LINE_HEIGHT_FACTOR
-        }
+        if (trimHtmlWhitespace(request.text).isEmpty()) 0.0 else lineHeight(request)
 
     private fun fontSize(request: MermanTextMeasureRequest): Double =
         if (request.fontSize.isFinite()) max(1.0, request.fontSize) else 1.0
 
-    private fun lineHeightFactor(wrapMode: MermanTextWrapMode): Double = when (wrapMode) {
-        MermanTextWrapMode.SVG_LIKE,
-        MermanTextWrapMode.SVG_LIKE_SINGLE_RUN,
-        -> SVG_LINE_HEIGHT_FACTOR
-        MermanTextWrapMode.HTML_LIKE -> HTML_LINE_HEIGHT_FACTOR
-    }
+    /**
+     * Merman derives the line height from its own `svg-like` / `html-like` model and sends the
+     * result with every request, so taking it from the wire keeps one source of truth instead of
+     * a second copy of the same factors here.
+     */
+    private fun lineHeight(request: MermanTextMeasureRequest): Double =
+        request.lineHeight.takeIf { it.isFinite() && it > 0.0 }
+            ?: (fontSize(request) * SVG_LINE_HEIGHT_FALLBACK)
 
     private class WrappedMetrics(
         val width: Double,
@@ -180,9 +177,8 @@ class MermanComposeTextMeasurer internal constructor(
     )
 
     private companion object {
-        /** Merman's `svg-like` and `html-like` default line-height factors. */
-        const val SVG_LINE_HEIGHT_FACTOR = 1.1
-        const val HTML_LINE_HEIGHT_FACTOR = 1.5
+        /** Merman's `svg-like` factor, used only if a transport ever omits the line height. */
+        const val SVG_LINE_HEIGHT_FALLBACK = 1.1
     }
 }
 
