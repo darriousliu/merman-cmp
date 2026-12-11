@@ -229,13 +229,10 @@
   resolved "https://registry.yarnpkg.com/@leichtgewicht/ip-codec/-/ip-codec-2.0.5.tgz#4fc56c15c580b9adb7dc3c333a134e540b44bfb1"
   integrity sha512-Vo+PSpZG2/fmgmiNzYK9qWRh8h/CHrwD0mo1h1DzL4yzHNSfWYujGTYsWGreD000gcgmZ7K4Ys6Tx9TxtsKdDw==
 
-"@mermanjs/web-scene@0.8.0-alpha.6":
-  version "0.0.0"
-  uid ""
-
-"@mermanjs/web-scene@link:../../library/npm/@mermanjs/web-scene":
-  version "0.0.0"
-  uid ""
+"@mermanjs/web-render@0.12.3":
+  version "0.12.3"
+  resolved "https://registry.yarnpkg.com/@mermanjs/web-render/-/web-render-0.12.3.tgz#b4de69c54d2a1d50ee0345a4fe6fb1898d8cce65"
+  integrity sha512-Phnxh5NJPCQ5aMFIM0MI3Y8TkPzgV1C5rYLIm9vyGQ+k9Rjhh3IwY0dNRYYriPEgrVr+PalRdigwZz1dOO1jjA==
 
 "@noble/hashes@1.4.0":
   version "1.4.0"

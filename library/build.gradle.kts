@@ -18,6 +18,7 @@ version = findProperty("version").toString()
 
 val mermanHeaderDir = rootProject.file("external/merman/crates/merman-ffi/include")
 val iosNativeDir = rootProject.file("native/ios")
+val mermanWebRenderVersion = "0.12.3"
 
 fun hostDesktopNativeProjectPath(): String {
     val osName = System.getProperty("os.name").lowercase()
@@ -79,10 +80,12 @@ kotlin {
     js {
         useEsModules()
         browser()
+        binaries.executable()
     }
 
     wasmJs {
         browser()
+        binaries.executable()
     }
 
     listOf(
@@ -113,8 +116,6 @@ kotlin {
                 implementation(libs.kotlin.stdlib)
                 implementation(libs.compose.runtime)
                 implementation(libs.compose.foundation)
-                implementation(libs.compose.material3)
-                implementation(libs.compose.components.resources)
                 implementation(libs.compose.ui)
                 implementation(libs.kotlinx.coroutines.core)
                 implementation(libs.kotlinx.serialization.json)
@@ -137,16 +138,18 @@ kotlin {
         }
 
         webMain {
-            // Browser targets draw through Skiko as well, so they share the Skia image decoder.
             dependsOn(skikoMain)
             dependencies {
-                implementation(npm("@mermanjs/web-scene", project.version.toString()))
+                implementation(npm("@mermanjs/web-render", mermanWebRenderVersion))
             }
         }
 
         jvmTest {
             dependencies {
                 implementation(libs.kotlin.test)
+                implementation(
+                    "org.jetbrains.compose.ui:ui-test:${libs.versions.composeMultiplatform.get()}",
+                )
                 runtimeOnly(compose.desktop.currentOs)
                 runtimeOnly(project(hostDesktopNativeProjectPath()))
             }
@@ -156,7 +159,7 @@ kotlin {
             dependencies {
                 implementation(libs.kotlin.test)
                 implementation(
-                    "org.jetbrains.compose.ui:ui-test:${libs.versions.composeMultiplatform.get()}",
+                    "org.jetbrains.kotlinx:kotlinx-coroutines-test:${libs.versions.kotlinx.coroutines.get()}",
                 )
             }
         }
@@ -186,10 +189,6 @@ mapOf(
         // archive embedded in the cinterop klib.
         inputs.file(staticLibrary)
     }
-}
-
-compose.resources {
-    packageOfResClass = "io.merman.compose.resources"
 }
 
 mavenPublishing {

@@ -3,14 +3,15 @@ package io.merman.compose
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import io.merman.drawlist.DrawFontFamily
+import io.merman.drawlist.DrawFontStyle
+import io.merman.drawlist.DrawGenericFontFamily
 
 /**
  * Resolves one CSS family name to an installed platform font.
  *
  * Returns `null` when the platform cannot address system fonts by name, or when it can but has no
- * face under that name. Guessing is worse than falling through: the answer decides both the widths
- * Merman lays out with and the glyphs the canvas paints, so a name that silently resolves to an
- * arbitrary fallback would move label geometry for no stated reason.
+ * face under that name.
  */
 internal expect fun installedFontFamily(
     name: String,
@@ -19,13 +20,29 @@ internal expect fun installedFontFamily(
 ): FontFamily?
 
 /**
- * Resolves a CSS font-family stack to the Compose family used for both measurement and drawing.
- *
- * Merman's layout only matches what Compose paints when the host answers text-measurement requests
- * with the very family it later draws with, so every caller must route through this one mapping.
- *
- * The stack is walked in author order, exactly as CSS resolves it: the first installed face wins,
- * and a generic keyword ends the search because everything after it is unreachable.
+ * Resolves a structured DrawList v1 font-family stack to the Compose [FontFamily] used for drawing.
+ */
+internal fun List<DrawFontFamily>.drawFontFamily(
+    weight: FontWeight,
+    style: FontStyle,
+): FontFamily {
+    forEach { entry ->
+        when (entry) {
+            is DrawFontFamily.Generic -> return entry.family.composeFontFamily()
+            is DrawFontFamily.Named -> {
+                val name = entry.name.trim().trim('"', '\'')
+                if (name.isEmpty()) return@forEach
+                genericFontFamily(name)?.let { return it }
+                installedFontFamily(name, weight, style)?.let { return it }
+            }
+        }
+    }
+    return FontFamily.SansSerif
+}
+
+/**
+ * Resolves a CSS font-family stack (used by Merman's host text-measurement callback requests) to
+ * the exact same Compose [FontFamily] that [drawFontFamily] resolves for painting.
  */
 internal fun List<String>.sceneFontFamily(weight: FontWeight, style: FontStyle): FontFamily {
     forEach { entry ->
@@ -58,12 +75,26 @@ internal fun String.sceneFontStyle(): FontStyle = when (trim().lowercase()) {
     else -> FontStyle.Normal
 }
 
+internal fun DrawFontStyle.composeFontStyle(): FontStyle = when (this) {
+    DrawFontStyle.Normal -> FontStyle.Normal
+    DrawFontStyle.Italic, DrawFontStyle.Oblique -> FontStyle.Italic
+}
+
+private fun DrawGenericFontFamily.composeFontFamily(): FontFamily = when (this) {
+    DrawGenericFontFamily.Serif -> FontFamily.Serif
+    DrawGenericFontFamily.SansSerif,
+    DrawGenericFontFamily.Fantasy,
+    DrawGenericFontFamily.SystemUi,
+    -> FontFamily.SansSerif
+    DrawGenericFontFamily.Monospace -> FontFamily.Monospace
+    DrawGenericFontFamily.Cursive -> FontFamily.Cursive
+}
+
 /** Maps the CSS generic families onto Compose's, or `null` for a concrete face name. */
 private fun genericFontFamily(name: String): FontFamily? = when (name.lowercase()) {
     "monospace", "ui-monospace" -> FontFamily.Monospace
     "serif", "ui-serif" -> FontFamily.Serif
     "cursive" -> FontFamily.Cursive
-    // Compose has no `fantasy`, and CSS lets a UA pick anything for it.
     "sans-serif", "ui-sans-serif", "system-ui", "-apple-system", "fantasy" -> FontFamily.SansSerif
     else -> null
 }

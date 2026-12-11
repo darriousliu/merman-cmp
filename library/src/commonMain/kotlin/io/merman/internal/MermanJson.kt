@@ -15,6 +15,44 @@ internal fun parseMermanJsonObjectOrNull(json: String): JsonObject? = runCatchin
     mermanJson.parseToJsonElement(json) as? JsonObject
 }.getOrNull()
 
+/**
+ * Merges an operation-level options JSON overlay over an engine/config baseline using Merman
+ * Options JSON v4 rules: nested objects merge recursively, arrays and scalar leaves replace, and
+ * top-level `theme` replaces the complete theme selection.
+ *
+ * If either non-null input is not a JSON object, returns [overlay] unchanged so the underlying
+ * Merman binding produces its canonical `options-json-error`.
+ */
+internal fun mergeMermanOptionsJson(baseline: String?, overlay: String?): String? {
+    if (baseline == null) return overlay
+    if (overlay == null) return baseline
+    val baseObj = parseMermanJsonObjectOrNull(baseline) ?: return overlay
+    val overObj = parseMermanJsonObjectOrNull(overlay) ?: return overlay
+    return mergeJsonObjects(baseObj, overObj, isRoot = true).toString()
+}
+
+private fun mergeJsonObjects(
+    baseline: JsonObject,
+    overlay: JsonObject,
+    isRoot: Boolean,
+): JsonObject {
+    val merged = LinkedHashMap<String, JsonElement>(baseline.size + overlay.size)
+    merged.putAll(baseline)
+    for ((key, overValue) in overlay) {
+        if (isRoot && key == "theme") {
+            merged[key] = overValue
+            continue
+        }
+        val baseValue = merged[key]
+        merged[key] = if (baseValue is JsonObject && overValue is JsonObject) {
+            mergeJsonObjects(baseValue, overValue, isRoot = false)
+        } else {
+            overValue
+        }
+    }
+    return JsonObject(merged)
+}
+
 internal fun JsonObject.strictString(key: String): String? =
     (this[key] as? JsonPrimitive)?.takeIf(JsonPrimitive::isString)?.content
 
@@ -36,7 +74,8 @@ internal fun JsonElement.strictIntegralContentOrNull(): String? {
 internal fun JsonObject.unsignedDecimal(key: String): String? {
     val primitive = this[key] as? JsonPrimitive ?: return null
     val decimal = primitive.content
-    if ((!primitive.isString && primitive.booleanOrNull != null) ||
+    if (
+        (!primitive.isString && primitive.booleanOrNull != null) ||
         decimal.isEmpty() ||
         decimal.any { it !in '0'..'9' }
     ) {

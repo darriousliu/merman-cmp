@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -26,32 +27,28 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import io.merman.compose.DrawGroupInteractionEvent
 import io.merman.compose.MermanDiagram
+import io.merman.compose.MermanDiagramConfig
 
 private const val MIN_SCALE = 0.5f
 private const val MAX_SCALE = 8f
 private const val BUTTON_STEP = 1.4f
 
-/**
- * The diagram inside a pan-and-zoom viewport.
- *
- * A scene is aspect-fit into its box, so a dense diagram arrives too small to read. Zoom is applied
- * as a layer transform rather than by re-rendering: Merman's layout is resolution independent, so
- * re-running it per gesture frame would be slower and would change nothing.
- *
- * Pinch and drag cover touch and trackpads, and the buttons cover a plain mouse. The controls sit
- * outside the gesture area so they neither cover the diagram nor compete with it for pointers, and
- * the wheel is left to the page that scrolls behind this card.
- */
 @Composable
-fun ZoomableDiagram(source: String, modifier: Modifier = Modifier) {
-    var scale by remember(source) { mutableFloatStateOf(1f) }
-    var offset by remember(source) { mutableStateOf(Offset.Zero) }
+fun ZoomableDiagram(
+    source: String,
+    modifier: Modifier = Modifier,
+    config: MermanDiagramConfig = MermanDiagramConfig.Default,
+    onInteractionClick: ((DrawGroupInteractionEvent) -> Unit)? = null,
+) {
+    var scale by remember(source, config) { mutableFloatStateOf(1f) }
+    var offset by remember(source, config) { mutableStateOf(Offset.Zero) }
 
     fun zoomBy(factor: Float) {
         val next = (scale * factor).coerceIn(MIN_SCALE, MAX_SCALE)
-        // Grow around the middle of the viewport, which is where the diagram is centred.
         offset *= next / scale
         scale = next
     }
@@ -73,21 +70,50 @@ fun ZoomableDiagram(source: String, modifier: Modifier = Modifier) {
                     .weight(1f)
                     .fillMaxWidth()
                     .clipToBounds()
-                    .pointerInput(source) {
+                    .pointerInput(source, config) {
                         detectTransformGestures { centroid, pan, zoom, _ ->
                             val next = (scale * zoom).coerceIn(MIN_SCALE, MAX_SCALE)
                             val applied = next / scale
-                            // Hold the point under the fingers still while the scale changes.
                             offset = (offset + centroid - centroid * applied) * applied + pan
                             scale = next
                         }
                     }
-                    .pointerInput(source) {
+                    .pointerInput(source, config) {
                         detectTapGestures(onDoubleTap = { reset() })
                     },
             ) {
                 MermanDiagram(
                     source = source,
+                    config = config,
+                    onInteractionClick = onInteractionClick,
+                    loadingContent = { CircularProgressIndicator() },
+                    unsupportedFallbackContent = { svgFallback, error ->
+                        val svgPreview = remember(source, config) {
+                            runCatching { svgFallback() }.getOrNull()
+                        }
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = "当前图表未进入 DrawList v1 准入，已通过内置 renderSvg 生成兜底 SVG（${svgPreview?.length ?: 0} chars）",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Text(
+                                text = error.message ?: "Unsupported DrawList construct",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            if (svgPreview != null) {
+                                Text(
+                                    text = svgPreview.take(280) + "…",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontFamily = FontFamily.Monospace,
+                                )
+                            }
+                        }
+                    },
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(16.dp)

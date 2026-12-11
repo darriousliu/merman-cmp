@@ -23,7 +23,7 @@ import kotlin.math.max
  * Merman sizes every label box before the host paints anything. Without a host answer it falls back
  * to a font-agnostic estimate, which is 10-25% narrower than a real sans-serif, so labels overflow
  * their backgrounds. Measuring here with the same font stack, size, and shaper that
- * [MermanSceneCanvas] later draws with keeps the two in agreement by construction.
+ * [MermanDrawListCanvas] later draws with keeps the two in agreement by construction.
  *
  * Operations that only report vertical geometry are deliberately left unanswered: Merman falls back
  * per request, and its built-in vertical model already matches Mermaid. Only widths move.
@@ -186,7 +186,7 @@ class MermanComposeTextMeasurer internal constructor(
  * Remembers a [MermanTextMeasurer] backed by the current composition's font resolver.
  *
  * Measurement runs in Merman's own coordinate space, so the density is fixed at 1: a request for
- * `font-size: 14` is measured as 14 scene units, exactly the size [MermanSceneCanvas] resolves for
+ * `font-size: 14` is measured as 14 diagram units, exactly the size [MermanDrawListCanvas] resolves for
  * the same run before the viewport fit transform scales it.
  */
 @Composable

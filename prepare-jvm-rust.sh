@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build Merman's canonical C ABI dynamic libraries for Compose Desktop/JVM.
+# Build Merman's rendering-focused C ABI dynamic libraries for Compose Desktop/JVM.
 #
 # Usage:
 #   ./prepare-jvm-rust.sh                 # current host
@@ -16,52 +16,14 @@ set -euo pipefail
 PROJECT_ROOT="$(cd "$(dirname "$0")" && pwd)"
 MERMAN_ROOT="$PROJECT_ROOT/external/merman"
 NATIVE_DIR="$PROJECT_ROOT/library/native"
-EXPECTED_ARTIFACT_PROFILE="compose-desktop-native"
-MERMAN_ARTIFACT_PROFILE="${MERMAN_ARTIFACT_PROFILE:-$EXPECTED_ARTIFACT_PROFILE}"
-export MERMAN_ARTIFACT_PROFILE
-
-if [[ "$MERMAN_ARTIFACT_PROFILE" != "$EXPECTED_ARTIFACT_PROFILE" ]]; then
-    echo "Error: JVM must use MERMAN_ARTIFACT_PROFILE=$EXPECTED_ARTIFACT_PROFILE" >&2
-    exit 2
-fi
+CARGO_PROFILE="native-distribution"
+CARGO_FEATURES="all-diagrams,draw-list,layout-cytoscape,layout-dagre,layout-elk,layout-shoal,math,svg"
+LIBRARY_STEM="merman_ffi"
 
 if [[ ! -f "$MERMAN_ROOT/Cargo.toml" ]]; then
     echo "Error: Merman submodule is not initialized at $MERMAN_ROOT" >&2
     echo "Run: git submodule update --init --recursive" >&2
     exit 1
-fi
-
-if ! command -v python3 >/dev/null 2>&1; then
-    echo "Error: python3 is required" >&2
-    exit 1
-fi
-
-recipe_field() {
-    python3 "$MERMAN_ROOT/scripts/artifact_profile_recipe.py" \
-        "$MERMAN_ARTIFACT_PROFILE" --field "$1"
-}
-
-assert_recipe_field() {
-    local field="$1" expected="$2" actual
-    actual="$(recipe_field "$field")"
-    if [[ "$actual" != "$expected" ]]; then
-        echo "Error: $MERMAN_ARTIFACT_PROFILE field '$field' is '$actual'; expected '$expected'" >&2
-        exit 1
-    fi
-}
-
-assert_recipe_field package "merman-ffi"
-assert_recipe_field profile "native-distribution"
-assert_recipe_field default-features "false"
-assert_recipe_field target "merman_ffi"
-assert_recipe_field target-kinds "cdylib,rlib,staticlib"
-assert_recipe_field crate-types "cdylib,rlib,staticlib"
-assert_recipe_field features "layout-cytoscape,layout-elk,math,scene"
-assert_recipe_field triples "aarch64-apple-darwin,aarch64-unknown-linux-gnu,x86_64-apple-darwin,x86_64-pc-windows-gnu,x86_64-unknown-linux-gnu"
-
-if [[ "${MERMAN_CHECK_RECIPE_ONLY:-false}" == "true" ]]; then
-    echo "Validated Merman artifact profile: $MERMAN_ARTIFACT_PROFILE"
-    exit 0
 fi
 
 for tool in cargo rustc rustup; do
@@ -70,10 +32,6 @@ for tool in cargo rustc rustup; do
         exit 1
     fi
 done
-
-CARGO_PROFILE="$(recipe_field profile)"
-LIBRARY_TARGET="$(recipe_field target)"
-LIBRARY_STEM="${LIBRARY_TARGET//-/_}"
 
 TARGETS=(
     "aarch64-apple-darwin         darwin-aarch64     lib${LIBRARY_STEM}.dylib darwin"
@@ -84,7 +42,7 @@ TARGETS=(
 )
 
 detect_host_target() {
-    rustc -vV | awk '/^host:/ { print $2 }'
+    (cd "$MERMAN_ROOT" && rustc -vV) | awk '/^host:/ { print $2 }'
 }
 
 detect_host_os() {
@@ -126,7 +84,7 @@ find_target_entry() {
 build_tool_for() {
     local rust_target="$1" host_target="$2" host_os="$3"
     if [[ "$rust_target" == "$host_target" ]]; then
-        echo "cargo"
+        echo "build"
         return
     fi
 
@@ -136,10 +94,10 @@ build_tool_for() {
                 echo "Error: $host_os cannot build Apple target $rust_target" >&2
                 exit 1
             fi
-            echo "cargo"
+            echo "build"
             ;;
         *unknown-linux-gnu|*pc-windows-gnu)
-            echo "cargo-zigbuild"
+            echo "zigbuild"
             ;;
         *)
             echo "Error: no cross-compilation route for $rust_target" >&2
@@ -149,7 +107,7 @@ build_tool_for() {
 }
 
 require_build_tool() {
-    if [[ "$1" != "cargo-zigbuild" ]]; then
+    if [[ "$1" != "zigbuild" ]]; then
         return
     fi
     command -v cargo-zigbuild >/dev/null 2>&1 || {
@@ -164,19 +122,24 @@ require_build_tool() {
 
 build_target() {
     local rust_target="$1" native_dir="$2" lib_file="$3"
-    local host_target="$4" host_os="$5" build_tool source_file destination static_file
-    build_tool="$(build_tool_for "$rust_target" "$host_target" "$host_os")"
-    require_build_tool "$build_tool"
+    local host_target="$4" host_os="$5" cargo_subcmd source_file destination static_file
+    cargo_subcmd="$(build_tool_for "$rust_target" "$host_target" "$host_os")"
+    require_build_tool "$cargo_subcmd"
 
-    echo "==> Building $MERMAN_ARTIFACT_PROFILE for $rust_target"
-    # Run inside the submodule so rustup honors its pinned rust-toolchain.toml.
-    (cd "$MERMAN_ROOT" && rustup target add "$rust_target")
-    python3 "$MERMAN_ROOT/scripts/artifact_profile_recipe.py" \
-        "$MERMAN_ARTIFACT_PROFILE" \
-        --build \
-        --locked \
-        --build-tool "$build_tool" \
-        --target-triple "$rust_target"
+    echo "==> Building merman-ffi ($CARGO_FEATURES) for $rust_target"
+    (
+        cd "$MERMAN_ROOT"
+        rustup target add "$rust_target"
+        cargo "$cargo_subcmd" \
+            --profile "$CARGO_PROFILE" \
+            --package merman-ffi \
+            --lib \
+            --manifest-path "$MERMAN_ROOT/crates/merman-ffi/Cargo.toml" \
+            --locked \
+            --no-default-features \
+            --features "$CARGO_FEATURES" \
+            --target "$rust_target"
+    )
 
     source_file="$MERMAN_ROOT/target/$rust_target/$CARGO_PROFILE/$lib_file"
     destination="$NATIVE_DIR/$native_dir"

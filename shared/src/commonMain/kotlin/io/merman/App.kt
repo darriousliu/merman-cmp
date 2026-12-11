@@ -1,6 +1,7 @@
 package io.merman
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -28,28 +30,28 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import io.merman.compose.MermanDiagram
-
-private val initialDiagram = """
-    flowchart LR
-        Source["Mermaid source"] --> Merman{"Merman Rust"}
-        Merman --> Android["Android / JNI"]
-        Merman --> Apple["iOS / C ABI"]
-        Merman --> Desktop["Desktop / JNA"]
-        Merman --> Web["Web / WASM"]
-        Merman --> Math["RaTeX ${'$'}${'$'}E=mc^2${'$'}${'$'}"]
-        classDef engine fill:#dbeafe,stroke:#2563eb,color:#1e3a8a,stroke-width:2px
-        classDef platform fill:#fef3c7,stroke:#d97706,color:#78350f
-        class Merman engine
-        class Android,Apple,Desktop,Web,Math platform
-""".trimIndent()
+import io.merman.compose.MermanDiagramConfig
+import io.merman.compose.MermanLayout
 
 @Composable
 @Preview
 fun App() {
     MaterialTheme {
-        var editorSource by remember { mutableStateOf(initialDiagram) }
-        var renderedSource by remember { mutableStateOf(initialDiagram) }
+        val defaultPreset = MERMAN_V1_SHOWCASE_PRESETS.first()
+        var selectedPreset by remember { mutableStateOf(defaultPreset) }
+        var editorSource by remember { mutableStateOf(defaultPreset.source) }
+        var renderedSource by remember { mutableStateOf(defaultPreset.source) }
+        var selectedLayout by remember { mutableStateOf(MermanLayout.Auto) }
+        var selectedTheme by remember { mutableStateOf<String?>(null) }
+        var lastInteraction by remember { mutableStateOf<String?>(null) }
+
+        val config = remember(selectedLayout, selectedTheme) {
+            MermanDiagramConfig(
+                theme = selectedTheme,
+                layout = selectedLayout,
+                background = "#ffffff",
+            )
+        }
 
         Surface(
             modifier = Modifier.fillMaxSize(),
@@ -60,22 +62,101 @@ fun App() {
                     .safeContentPadding()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Header()
+
+                Text(
+                    text = "DrawList v1 支持的 20 类图表族预设",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    MERMAN_V1_SHOWCASE_PRESETS.forEach { preset ->
+                        FilterChip(
+                            selected = selectedPreset.id == preset.id,
+                            onClick = {
+                                selectedPreset = preset
+                                editorSource = preset.source
+                                renderedSource = preset.source
+                                lastInteraction = null
+                            },
+                            label = { Text(preset.title) },
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    listOf(
+                        MermanLayout.Auto to "默认 (Dagre)",
+                        MermanLayout.Shoal to "Shoal",
+                        MermanLayout.Elk to "ELK",
+                    ).forEach { (layout, label) ->
+                        FilterChip(
+                            selected = selectedLayout == layout,
+                            onClick = { selectedLayout = layout },
+                            label = { Text("布局: $label") },
+                        )
+                    }
+                    listOf(
+                        null to "Mermaid Classic",
+                        "prism" to "Prism",
+                        "monograph" to "Monograph",
+                    ).forEach { (themeId, label) ->
+                        FilterChip(
+                            selected = selectedTheme == themeId,
+                            onClick = { selectedTheme = themeId },
+                            label = { Text("主题: $label") },
+                        )
+                    }
+                }
+
+                ZoomableDiagram(
+                    source = renderedSource,
+                    config = config,
+                    onInteractionClick = { event ->
+                        lastInteraction = buildString {
+                            append("点击分组 ")
+                            append(event.groupId ?: event.role.wireName)
+                            event.interaction.href?.let { append(" · href=$it") }
+                            event.interaction.tooltip?.let { append(" · tooltip=$it") }
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(440.dp),
+                )
+
+                lastInteraction?.let { message ->
+                    Text(
+                        text = message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
 
                 OutlinedTextField(
                     value = editorSource,
                     onValueChange = { editorSource = it },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(210.dp),
-                    label = { Text("Mermaid source") },
+                        .height(190.dp),
+                    label = { Text("Mermaid source (${selectedPreset.family})") },
                     textStyle = MaterialTheme.typography.bodyMedium.copy(
                         fontFamily = FontFamily.Monospace,
                     ),
                     supportingText = {
-                        Text("在所有目标上调用同一套 io.merman API。")
+                        Text("五端统一通过 Merman DrawList v1 + Compose Canvas 矢量渲染。")
                     },
                 )
 
@@ -87,19 +168,12 @@ fun App() {
                         Text("重新渲染")
                     }
                     Button(onClick = {
-                        editorSource = initialDiagram
-                        renderedSource = initialDiagram
+                        editorSource = selectedPreset.source
+                        renderedSource = selectedPreset.source
                     }) {
-                        Text("恢复示例")
+                        Text("恢复当前预设")
                     }
                 }
-
-                ZoomableDiagram(
-                    source = renderedSource,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(420.dp),
-                )
             }
         }
     }
@@ -109,21 +183,19 @@ fun App() {
 private fun Header() {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            text = "Merman · Compose Multiplatform",
+            text = "Merman v0.12.3 · Compose Multiplatform",
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
         )
         Text(
-            text = "Rust 驱动的 Mermaid 渲染，运行于 ${getPlatform().name}",
+            text = "DrawList v1 原生矢量渲染，运行于 ${getPlatform().name}",
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            // Keep native loading inside MermanDiagram's guarded render effect. On Android,
-            // reading a non-const expect/actual property initializes the JNI-backed object.
-            InfoPill("Merman transport")
-            InfoPill("Scene JSON · Canvas")
-            InfoPill("ASCII")
+            InfoPill("DrawList v1 · 20 Families")
+            InfoPill("Compose Canvas + RaTeX")
+            InfoPill("Zero WebView")
         }
     }
 }

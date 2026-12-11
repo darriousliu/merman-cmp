@@ -1,6 +1,7 @@
 package io.merman
 
 import io.merman.internal.MermanBindingOperationId
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Reusable Android engine with immutable constructor-owned services.
@@ -13,19 +14,20 @@ actual class MermanEngine actual constructor(
     optionsJson: String?,
     services: MermanEngineServices?,
 ) : AutoCloseable {
-    @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
-    private val lifecycleLock = Object()
-    private var handle: Long
+    private val handle = AtomicLong()
+    private var textMeasurer = services?.textMeasurer
 
     init {
         val iconPackSet = services?.iconPackSet
-        handle = if (iconPackSet == null) {
-            nativeNew(optionsJson, emptyArray(), emptyArray(), services?.textMeasurer)
-        } else {
-            iconPackSet.withBorrowedPacks { packJson, registrationNames ->
-                nativeNew(optionsJson, packJson, registrationNames, services.textMeasurer)
-            }
-        }
+        handle.set(
+            if (iconPackSet == null) {
+                nativeNew(optionsJson, emptyArray(), emptyArray(), textMeasurer)
+            } else {
+                iconPackSet.withBorrowedPacks { packJson, registrationNames ->
+                    nativeNew(optionsJson, packJson, registrationNames, textMeasurer)
+                }
+            },
+        )
     }
 
     /** Executes any operation ID advertised by [Merman.runtimeCatalogJson]. */
@@ -45,43 +47,17 @@ actual class MermanEngine actual constructor(
         control: MermanOperationControl,
         optionsJson: String?,
         uri: String?,
-    ): MermanOperationResult = withLiveHandle {
-        nativeExecuteControlled(
-            it,
-            operationId,
-            source,
-            optionsJson,
-            uri,
-            control.tokenForExecution(),
-        )
+    ): MermanOperationResult = withLiveHandle { current ->
+        control.withToken { token ->
+            nativeExecuteControlled(current, operationId, source, optionsJson, uri, token)
+        }
     }
+
+    actual fun drawListJson(source: String, optionsJson: String?): String =
+        executeText(MermanBindingOperationId.DRAW_LIST_JSON, source, optionsJson)
 
     actual fun renderSvg(source: String, optionsJson: String?): String =
         executeText(MermanBindingOperationId.SVG, source, optionsJson)
-
-    actual fun renderSceneJson(source: String, optionsJson: String?): String =
-        executeText(MermanBindingOperationId.SCENE_JSON, source, optionsJson)
-
-    actual fun renderAscii(source: String, optionsJson: String?): String =
-        executeText(MermanBindingOperationId.ASCII, source, optionsJson)
-
-    actual fun renderPng(source: String, optionsJson: String?): ByteArray =
-        renderPngResult(source, optionsJson).data
-
-    actual fun renderPngResult(source: String, optionsJson: String?): MermanOperationResult =
-        execute(MermanBindingOperationId.PNG, source, optionsJson)
-
-    actual fun renderJpeg(source: String, optionsJson: String?): ByteArray =
-        renderJpegResult(source, optionsJson).data
-
-    actual fun renderJpegResult(source: String, optionsJson: String?): MermanOperationResult =
-        execute(MermanBindingOperationId.JPEG, source, optionsJson)
-
-    actual fun renderPdf(source: String, optionsJson: String?): ByteArray =
-        renderPdfResult(source, optionsJson).data
-
-    actual fun renderPdfResult(source: String, optionsJson: String?): MermanOperationResult =
-        execute(MermanBindingOperationId.PDF, source, optionsJson)
 
     actual fun parseJson(source: String, optionsJson: String?): String =
         executeText(MermanBindingOperationId.SEMANTIC_JSON, source, optionsJson)
@@ -89,41 +65,31 @@ actual class MermanEngine actual constructor(
     actual fun layoutJson(source: String, optionsJson: String?): String =
         executeText(MermanBindingOperationId.LAYOUT_JSON, source, optionsJson)
 
-    actual fun analyzeJson(source: String, optionsJson: String?): String =
-        executeText(MermanBindingOperationId.ANALYSIS_JSON, source, optionsJson)
-
-    actual fun analysisFactsJson(source: String, optionsJson: String?): String =
-        executeText(MermanBindingOperationId.ANALYSIS_FACTS_JSON, source, optionsJson)
-
-    actual fun analyzeDocumentJson(source: String, uri: String, optionsJson: String?): String =
-        executeText(MermanBindingOperationId.DOCUMENT_ANALYSIS_JSON, source, optionsJson, uri)
-
-    actual fun analyzeDocumentFactsJson(
-        source: String,
-        uri: String,
-        optionsJson: String?,
-    ): String = executeText(
-        MermanBindingOperationId.DOCUMENT_ANALYSIS_FACTS_JSON,
-        source,
-        optionsJson,
-        uri,
-    )
-
-    actual fun validateJson(source: String, optionsJson: String?): String =
-        executeText(MermanBindingOperationId.VALIDATION_JSON, source, optionsJson)
+    actual fun edgeGeometryJson(source: String, optionsJson: String?): String =
+        executeText(MermanBindingOperationId.EDGE_GEOMETRY_JSON, source, optionsJson)
 
     actual fun svgPlanJson(source: String, optionsJson: String?): String =
         executeText(MermanBindingOperationId.SVG_PLAN_JSON, source, optionsJson)
 
+    actual fun exportThemePresetJson(presetId: String): String =
+        executeText(MermanBindingOperationId.EXPORT_THEME_PRESET, presetId)
+
+    actual fun resolveThemeJson(requestJson: String): String =
+        executeText(MermanBindingOperationId.RESOLVE_THEME, requestJson)
+
     actual override fun close() {
-        val current = synchronized(lifecycleLock) {
-            handle.takeIf { it != 0L } ?: return
+        val current = handle.get()
+        if (current != 0L && nativeTryClose(current) && handle.compareAndSet(current, 0L)) {
+            textMeasurer = null
         }
-        if (nativeTryClose(current)) {
-            synchronized(lifecycleLock) {
-                if (handle == current) {
-                    handle = 0L
-                }
+    }
+
+    @Suppress("unused")
+    protected fun finalize() {
+        synchronized(this) {
+            val current = handle.getAndSet(0L)
+            if (current != 0L) {
+                nativeTryClose(current)
             }
         }
     }
@@ -135,11 +101,17 @@ actual class MermanEngine actual constructor(
         uri: String? = null,
     ): String = execute(operationId, source, optionsJson, uri).utf8Text
 
+    /** The finalizer's monitor keeps this engine and its callback reachable through JNI calls on API 23+. */
     private inline fun <T> withLiveHandle(call: (Long) -> T): T {
-        val current = synchronized(lifecycleLock) {
-            handle.takeIf { it != 0L } ?: throw MermanException("Merman engine is closed")
+        val current = handle.get()
+        if (current == 0L) {
+            throw MermanException("Merman engine is closed")
         }
-        return call(current)
+        try {
+            return call(current)
+        } finally {
+            synchronized(this) {}
+        }
     }
 
     private companion object {

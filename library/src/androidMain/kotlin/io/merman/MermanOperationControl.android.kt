@@ -4,13 +4,6 @@ import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Shared cooperative cancellation and relative-deadline control for one or more operations.
- *
- * [timeoutMs] installs a monotonic deadline relative to construction. Retain the same object
- * on another thread and call [cancel] while synchronous execution is in progress. Cancellation is
- * cooperative, so an opaque host callback may finish before the next native checkpoint.
- *
- * Call [close] or [release] when the control is no longer needed. Release is idempotent and does
- * not invalidate a control clone already acquired by an in-flight native operation.
  */
 actual class MermanOperationControl actual constructor(
     timeoutMs: Long?,
@@ -20,12 +13,10 @@ actual class MermanOperationControl actual constructor(
     )
 
     /** Requests cooperative cancellation and is safe to call from another thread. */
-    actual fun cancel() {
-        nativeCancel(token.get())
-    }
+    actual fun cancel() = withToken(::nativeCancel)
 
     /** Reports whether explicit cancellation was requested on this shared control. */
-    actual fun isCancelled(): Boolean = nativeIsCancelled(token.get())
+    actual fun isCancelled(): Boolean = withToken(::nativeIsCancelled)
 
     /** Releases the native registry token. Repeated calls are no-ops. */
     actual fun release() {
@@ -37,7 +28,17 @@ actual class MermanOperationControl actual constructor(
 
     actual override fun close() = release()
 
-    internal fun tokenForExecution(): Long = token.get()
+    @Suppress("unused")
+    protected fun finalize() {
+        synchronized(this) { release() }
+    }
+
+    /** The finalizer's monitor keeps the control alive until JNI has returned. */
+    internal inline fun <T> withToken(call: (Long) -> T): T = try {
+        call(token.get())
+    } finally {
+        synchronized(this) {}
+    }
 
     private companion object {
         init {

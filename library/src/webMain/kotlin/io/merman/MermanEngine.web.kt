@@ -1,15 +1,13 @@
 package io.merman
 
+import io.merman.internal.MermanBindingOperationId
+import io.merman.internal.mergeMermanOptionsJson
+
 actual class MermanEngine actual constructor(
     private val optionsJson: String?,
     services: MermanEngineServices?,
 ) : AutoCloseable {
     private var closed = false
-
-    /**
-     * Installed for the duration of each scene render rather than for the engine's lifetime: the
-     * Web transport has no persistent native engine to own the callback.
-     */
     private val textMeasurer: MermanTextMeasurer? = services?.textMeasurer
 
     init {
@@ -27,7 +25,35 @@ actual class MermanEngine actual constructor(
         uri: String?,
     ): MermanOperationResult {
         ensureOpen()
-        return Merman.execute(operationId, source, effective(optionsJson), uri)
+        val (mediaType, text) = when (operationId) {
+            MermanBindingOperationId.DRAW_LIST_JSON ->
+                "application/json" to drawListJson(source, optionsJson)
+            MermanBindingOperationId.SVG ->
+                "image/svg+xml" to renderSvg(source, optionsJson)
+            MermanBindingOperationId.SEMANTIC_JSON ->
+                "application/json" to parseJson(source, optionsJson)
+            MermanBindingOperationId.LAYOUT_JSON ->
+                "application/json" to layoutJson(source, optionsJson)
+            MermanBindingOperationId.EDGE_GEOMETRY_JSON ->
+                "application/json" to edgeGeometryJson(source, optionsJson)
+            MermanBindingOperationId.SVG_PLAN_JSON ->
+                "application/json" to svgPlanJson(source, optionsJson)
+            MermanBindingOperationId.EXPORT_THEME_PRESET ->
+                "application/json" to exportThemePresetJson(source)
+            MermanBindingOperationId.RESOLVE_THEME ->
+                "application/json" to resolveThemeJson(source)
+            else -> return Merman.execute(operationId, source, effective(optionsJson), uri)
+        }
+        val data = text.encodeToByteArray()
+        val metadataJson = "{\"version\":1,\"operation_id\":\"$operationId\"," +
+            "\"media_type\":\"$mediaType\",\"runtime_policy\":\"deterministic\"," +
+            "\"byte_length\":${data.size},\"output_plan\":null}"
+        return MermanOperationResult(
+            operationId = operationId,
+            mediaType = mediaType,
+            data = data,
+            metadataJson = metadataJson,
+        )
     }
 
     actual fun execute(
@@ -39,62 +65,21 @@ actual class MermanEngine actual constructor(
     ): MermanOperationResult {
         ensureOpen()
         control.throwIfCancelled()
-        return Merman.execute(operationId, source, control, effective(optionsJson), uri)
+        return execute(operationId, source, optionsJson, uri)
+    }
+
+    actual fun drawListJson(source: String, optionsJson: String?): String {
+        ensureOpen()
+        val merged = effective(optionsJson)
+        val measurer = textMeasurer ?: return Merman.drawListJson(source, merged)
+        return Merman.drawListJson(source, merged, measurer)
     }
 
     actual fun renderSvg(source: String, optionsJson: String?): String {
         ensureOpen()
-        return Merman.renderSvg(source, effective(optionsJson))
-    }
-
-    actual fun renderSceneJson(source: String, optionsJson: String?): String {
-        ensureOpen()
-        val measurer = textMeasurer ?: return Merman.renderSceneJson(source, effective(optionsJson))
-        return Merman.renderSceneJson(source, effective(optionsJson), measurer)
-    }
-
-    actual fun renderAscii(source: String, optionsJson: String?): String {
-        ensureOpen()
-        return Merman.renderAscii(source, effective(optionsJson))
-    }
-
-    actual fun renderPng(source: String, optionsJson: String?): ByteArray {
-        ensureOpen()
-        return Merman.renderPng(source, effective(optionsJson))
-    }
-
-    actual fun renderPngResult(
-        source: String,
-        optionsJson: String?,
-    ): MermanOperationResult {
-        ensureOpen()
-        return Merman.renderPngResult(source, effective(optionsJson))
-    }
-
-    actual fun renderJpeg(source: String, optionsJson: String?): ByteArray {
-        ensureOpen()
-        return Merman.renderJpeg(source, effective(optionsJson))
-    }
-
-    actual fun renderJpegResult(
-        source: String,
-        optionsJson: String?,
-    ): MermanOperationResult {
-        ensureOpen()
-        return Merman.renderJpegResult(source, effective(optionsJson))
-    }
-
-    actual fun renderPdf(source: String, optionsJson: String?): ByteArray {
-        ensureOpen()
-        return Merman.renderPdf(source, effective(optionsJson))
-    }
-
-    actual fun renderPdfResult(
-        source: String,
-        optionsJson: String?,
-    ): MermanOperationResult {
-        ensureOpen()
-        return Merman.renderPdfResult(source, effective(optionsJson))
+        val merged = effective(optionsJson)
+        val measurer = textMeasurer ?: return Merman.renderSvg(source, merged)
+        return Merman.renderSvg(source, merged, measurer)
     }
 
     actual fun parseJson(source: String, optionsJson: String?): String {
@@ -104,40 +89,16 @@ actual class MermanEngine actual constructor(
 
     actual fun layoutJson(source: String, optionsJson: String?): String {
         ensureOpen()
-        return Merman.layoutJson(source, effective(optionsJson))
+        val merged = effective(optionsJson)
+        val measurer = textMeasurer ?: return Merman.layoutJson(source, merged)
+        return Merman.layoutJson(source, merged, measurer)
     }
 
-    actual fun analyzeJson(source: String, optionsJson: String?): String {
+    actual fun edgeGeometryJson(source: String, optionsJson: String?): String {
         ensureOpen()
-        return Merman.analyzeJson(source, effective(optionsJson))
-    }
-
-    actual fun analysisFactsJson(source: String, optionsJson: String?): String {
-        ensureOpen()
-        return Merman.analysisFactsJson(source, effective(optionsJson))
-    }
-
-    actual fun analyzeDocumentJson(
-        source: String,
-        uri: String,
-        optionsJson: String?,
-    ): String {
-        ensureOpen()
-        return Merman.analyzeDocumentJson(source, uri, effective(optionsJson))
-    }
-
-    actual fun analyzeDocumentFactsJson(
-        source: String,
-        uri: String,
-        optionsJson: String?,
-    ): String {
-        ensureOpen()
-        return Merman.analyzeDocumentFactsJson(source, uri, effective(optionsJson))
-    }
-
-    actual fun validateJson(source: String, optionsJson: String?): String {
-        ensureOpen()
-        return Merman.validateJson(source, effective(optionsJson))
+        val merged = effective(optionsJson)
+        val measurer = textMeasurer ?: return Merman.edgeGeometryJson(source, merged)
+        return Merman.edgeGeometryJson(source, merged, measurer)
     }
 
     actual fun svgPlanJson(source: String, optionsJson: String?): String {
@@ -145,12 +106,22 @@ actual class MermanEngine actual constructor(
         return Merman.svgPlanJson(source, effective(optionsJson))
     }
 
+    actual fun exportThemePresetJson(presetId: String): String {
+        ensureOpen()
+        return Merman.exportThemePresetJson(presetId)
+    }
+
+    actual fun resolveThemeJson(requestJson: String): String {
+        ensureOpen()
+        return Merman.resolveThemeJson(requestJson)
+    }
+
     actual override fun close() {
         closed = true
     }
 
     private fun effective(operationOptionsJson: String?): String? =
-        operationOptionsJson ?: optionsJson
+        mergeMermanOptionsJson(optionsJson, operationOptionsJson)
 
     private fun ensureOpen() {
         if (closed) throw MermanException("Merman engine is closed")

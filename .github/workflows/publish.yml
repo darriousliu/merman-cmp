@@ -47,19 +47,14 @@ jobs:
         uses: android-actions/setup-android@v3
 
       - name: Set up Rust
-        uses: dtolnay/rust-toolchain@1.95.0
+        uses: dtolnay/rust-toolchain@1.100.0
         with:
-          targets: aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-linux-android,x86_64-linux-android,aarch64-apple-darwin,wasm32-unknown-unknown
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-linux-android,x86_64-linux-android,aarch64-apple-darwin
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "24"
-          cache: npm
-          cache-dependency-path: external/merman/platforms/web/package-lock.json
-
-      - name: Install wasm-pack
-        run: cargo install wasm-pack --version 0.15.0 --locked
 
       - name: Select pinned Android NDK
         shell: bash
@@ -93,16 +88,12 @@ jobs:
       - name: Prepare macOS Rust artifacts
         run: bash prepare-jvm-rust.sh darwin-aarch64
 
-      - name: Prepare WebAssembly package
-        run: bash prepare-web-rust.sh
-
-      - name: Verify matching Web runtime is published
+      - name: Verify @mermanjs/web-render@0.12.3 is published
         shell: bash
         run: |
           set -euo pipefail
-          PROJECT_VERSION="$(sed -n 's/^version=//p' gradle.properties)"
-          PUBLISHED_VERSION="$(npm view "@mermanjs/web-scene@${PROJECT_VERSION}" version)"
-          test "$PUBLISHED_VERSION" = "$PROJECT_VERSION"
+          PUBLISHED_VERSION="$(npm view "@mermanjs/web-render@0.12.3" version)"
+          test "$PUBLISHED_VERSION" = "0.12.3"
 
       - name: Publish library to Maven Central
         run: ./gradlew :library:publishAllPublicationsToMavenCentralRepository --stacktrace
@@ -137,7 +128,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Set up Rust
-        uses: dtolnay/rust-toolchain@1.95.0
+        uses: dtolnay/rust-toolchain@1.100.0
         with:
           targets: aarch64-apple-darwin,x86_64-apple-darwin,aarch64-unknown-linux-gnu,x86_64-unknown-linux-gnu
 
@@ -195,7 +186,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Set up Rust
-        uses: dtolnay/rust-toolchain@1.95.0
+        uses: dtolnay/rust-toolchain@1.100.0
         with:
           targets: x86_64-pc-windows-gnu
 

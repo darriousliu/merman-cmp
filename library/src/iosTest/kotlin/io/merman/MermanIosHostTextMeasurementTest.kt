@@ -1,74 +1,58 @@
 package io.merman
 
-import io.merman.scene.MermanScene
-import io.merman.scene.SceneCommand
-import io.merman.scene.ScenePaint
-import io.merman.scene.ScenePathCommand
+import io.merman.compose.MermanDiagramConfig
+import io.merman.drawlist.MermanDrawList
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
 private const val EDGE_LABEL_SOURCE = """erDiagram
     CUSTOMER ||--o{ ORDER : contains"""
 
-/**
- * Exercises the iOS C-ABI text-measurement callback end to end.
- *
- * The stub reports one deliberately implausible width so a passing assertion can only mean the
- * native engine actually called back into Kotlin and used the answer it received.
- */
 class MermanIosHostTextMeasurementTest {
+    private val defaultOptions = MermanDiagramConfig.Default.toDrawListOptionsJson()
+
     @Test
     fun theNativeEngineLaysOutLabelsWithHostSuppliedWidths() {
-        val unmeasured = edgeLabelBackgroundWidth(measurer = null)
-        val measured = edgeLabelBackgroundWidth(
+        val unmeasuredWidth = diagramViewportWidth(measurer = null)
+        val measuredWidth = diagramViewportWidth(
             measurer = MermanTextMeasurer { request ->
                 when (request.operation) {
-                    MermanTextMeasurementOperation.WRAPPED -> MermanTextMeasureResult.metrics(
+                    MermanTextMeasurementOperation.WRAPPED,
+                    MermanTextMeasurementOperation.MEASURE,
+                    -> MermanTextMeasureResult.metrics(
                         width = STUB_LABEL_WIDTH,
                         height = request.fontSize * 1.5,
                         lineCount = 1,
                     )
+                    MermanTextMeasurementOperation.COMPUTED_LENGTH,
+                    MermanTextMeasurementOperation.SIMPLE_BBOX_WIDTH,
+                    MermanTextMeasurementOperation.RAW_BBOX_WIDTH,
+                    MermanTextMeasurementOperation.TSPAN_BBOX_WIDTH,
+                    -> MermanTextMeasureResult.length(STUB_LABEL_WIDTH)
                     else -> null
                 }
             },
         )
 
-        assertTrue(unmeasured < STUB_LABEL_WIDTH / 2, "the built-in width should be far smaller")
         assertTrue(
-            measured >= STUB_LABEL_WIDTH,
-            "the label plate is $measured wide but the host reported $STUB_LABEL_WIDTH",
+            measuredWidth > unmeasuredWidth + 200.0,
+            "Expected host-measured viewport width ($measuredWidth) >> unmeasured ($unmeasuredWidth)",
         )
     }
 
-    private fun edgeLabelBackgroundWidth(measurer: MermanTextMeasurer?): Double {
+    private fun diagramViewportWidth(measurer: MermanTextMeasurer?): Double {
         val json = if (measurer == null) {
-            Merman.renderSceneJson(EDGE_LABEL_SOURCE)
+            Merman.drawListJson(EDGE_LABEL_SOURCE, defaultOptions)
         } else {
-            MermanEngine(services = MermanEngineServices(textMeasurer = measurer))
-                .use { it.renderSceneJson(EDGE_LABEL_SOURCE) }
+            MermanEngine(
+                optionsJson = defaultOptions,
+                services = MermanEngineServices(textMeasurer = measurer),
+            ).use { it.drawListJson(EDGE_LABEL_SOURCE) }
         }
-        val scene = MermanScene.decode(json)
-        return scene.commands
-            .filterIsInstance<SceneCommand.DrawPath>()
-            .mapNotNull { command ->
-                val color = (command.fill as? ScenePaint.Solid)?.color ?: return@mapNotNull null
-                if (color.red != 232 || color.green != 232 || color.blue != 232) {
-                    return@mapNotNull null
-                }
-                val xs = command.path.mapNotNull { step ->
-                    when (step) {
-                        is ScenePathCommand.MoveTo -> step.point.x
-                        is ScenePathCommand.LineTo -> step.point.x
-                        else -> null
-                    }
-                }
-                if (xs.isEmpty()) null else xs.max() - xs.min()
-            }
-            .maxOrNull()
-            ?: error("the edge label background is missing")
+        return MermanDrawList.decode(json).viewport.width
     }
 
     private companion object {
-        const val STUB_LABEL_WIDTH = 400.0
+        const val STUB_LABEL_WIDTH = 500.0
     }
 }

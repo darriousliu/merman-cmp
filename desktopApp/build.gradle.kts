@@ -30,6 +30,7 @@ fun hostDesktopNativeProjectPath(): String {
 }
 
 dependencies {
+    implementation(project(":library"))
     implementation(project(":shared"))
     runtimeOnly(project(hostDesktopNativeProjectPath()))
 
@@ -49,4 +50,12 @@ compose.desktop {
             packageVersion = "1.0.0"
         }
     }
+}
+
+tasks.register<JavaExec>("exportV1Previews") {
+    group = "verification"
+    description = "Renders all 20 DrawList v1 diagram families via Compose MermanDrawListCanvas to PNG files."
+    mainClass.set("io.merman.ExportV1PreviewsKt")
+    classpath = sourceSets["main"].runtimeClasspath
+    jvmArgs("-Djava.awt.headless=true")
 }

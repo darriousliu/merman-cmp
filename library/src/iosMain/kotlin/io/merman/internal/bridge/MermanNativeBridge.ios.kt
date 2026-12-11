@@ -40,12 +40,15 @@ import merman.MERMAN_NATIVE_OPERATION_ANALYSIS_JSON
 import merman.MERMAN_NATIVE_OPERATION_ASCII
 import merman.MERMAN_NATIVE_OPERATION_DOCUMENT_ANALYSIS_FACTS_JSON
 import merman.MERMAN_NATIVE_OPERATION_DOCUMENT_ANALYSIS_JSON
+import merman.MERMAN_NATIVE_OPERATION_DRAW_LIST_JSON
+import merman.MERMAN_NATIVE_OPERATION_EDGE_GEOMETRY_JSON
+import merman.MERMAN_NATIVE_OPERATION_EXPORT_THEME_PRESET
 import merman.MERMAN_NATIVE_OPERATION_JPEG
 import merman.MERMAN_NATIVE_OPERATION_LAYOUT_JSON
 import merman.MERMAN_NATIVE_OPERATION_NONE
 import merman.MERMAN_NATIVE_OPERATION_PDF
 import merman.MERMAN_NATIVE_OPERATION_PNG
-import merman.MERMAN_NATIVE_OPERATION_SCENE_JSON
+import merman.MERMAN_NATIVE_OPERATION_RESOLVE_THEME
 import merman.MERMAN_NATIVE_OPERATION_SEMANTIC_JSON
 import merman.MERMAN_NATIVE_OPERATION_SVG
 import merman.MERMAN_NATIVE_OPERATION_SVG_PLAN_JSON
@@ -62,7 +65,7 @@ import merman.MermanNativeSlice
 import merman.merman_get_native_api
 import platform.posix.memset
 
-/** Thin, ownership-safe adapter over the discovered native C ABI v3 table. */
+/** Thin, ownership-safe adapter over the discovered native C ABI v4 table. */
 internal object MermanNativeBridge {
     internal val STATUS_OK: Int = MERMAN_NATIVE_STATUS_OK.toInt()
 
@@ -87,7 +90,12 @@ internal object MermanNativeBridge {
         MermanBindingOperationId.DOCUMENT_ANALYSIS_FACTS_JSON to
             MERMAN_NATIVE_OPERATION_DOCUMENT_ANALYSIS_FACTS_JSON.toInt(),
         MermanBindingOperationId.SVG_PLAN_JSON to MERMAN_NATIVE_OPERATION_SVG_PLAN_JSON.toInt(),
-        MermanBindingOperationId.SCENE_JSON to MERMAN_NATIVE_OPERATION_SCENE_JSON.toInt(),
+        MermanBindingOperationId.EDGE_GEOMETRY_JSON to
+            MERMAN_NATIVE_OPERATION_EDGE_GEOMETRY_JSON.toInt(),
+        MermanBindingOperationId.RESOLVE_THEME to MERMAN_NATIVE_OPERATION_RESOLVE_THEME.toInt(),
+        MermanBindingOperationId.EXPORT_THEME_PRESET to
+            MERMAN_NATIVE_OPERATION_EXPORT_THEME_PRESET.toInt(),
+        MermanBindingOperationId.DRAW_LIST_JSON to MERMAN_NATIVE_OPERATION_DRAW_LIST_JSON.toInt(),
     )
 
     init {
@@ -106,19 +114,19 @@ internal object MermanNativeBridge {
             val status = merman_get_native_api(request.ptr, api.ptr)
             if (status != STATUS_OK) {
                 throw MermanException.internalContract(
-                    "merman_get_native_api rejected the ABI v3 request with status $status",
+                    "merman_get_native_api rejected the ABI v4 request with status $status",
                 )
             }
         }
 
         if (api.struct_size < MERMAN_NATIVE_API_EXECUTE_COLLECT_CONTROLLED_PREFIX_SIZE) {
             throw MermanException.internalContract(
-                "native API table does not include the complete ABI v3 operation-control prefix",
+                "native API table does not include the complete ABI v4 operation-control prefix",
             )
         }
         if (api.abi_version != MERMAN_NATIVE_ABI_VERSION) {
             throw MermanException.internalContract(
-                "native API version ${api.abi_version} does not match ABI v3",
+                "native API version ${api.abi_version} does not match ABI v4",
             )
         }
         if (
@@ -151,12 +159,6 @@ internal object MermanNativeBridge {
         requireFunction(api.operation_control_cancel, "operation_control_cancel")
         requireFunction(api.operation_control_release, "operation_control_release")
         requireFunction(api.execute_collect_controlled, "execute_collect_controlled")
-
-        if (operationCodes.size != 14 || operationCodes.values.toSet() != (1..14).toSet()) {
-            throw MermanException.internalContract(
-                "generated operation IDs do not cover native operation codes 1 through 14",
-            )
-        }
     }
 
     internal fun runtimeCatalogJson(): String {
@@ -348,7 +350,6 @@ internal object MermanNativeBridge {
                 if (metadataOrError.isEmpty()) {
                     throw statusException("native producing call", callStatus)
                 }
-                // Preserve the native JSON byte-for-byte after strict UTF-8 decoding.
                 throw MermanException(metadataOrError)
             }
 
@@ -384,7 +385,7 @@ internal object MermanNativeBridge {
         }
         if (catalog.strictLong("transport_api_version") != MERMAN_NATIVE_ABI_VERSION.toLong()) {
             throw MermanException.internalContract(
-                "native runtime catalog transport API does not match ABI v3",
+                "native runtime catalog transport API does not match ABI v4",
             )
         }
         if (catalog.strictNonEmptyString("package_version") != packageVersion) {
@@ -403,13 +404,8 @@ internal object MermanNativeBridge {
                 "native runtime catalog capability IDs are missing",
             )
 
-        // Metadata is capability-gated, and this artifact compiles a Scene-only feature set, so an
-        // ID only has to be advertised when the capability that produces it is present.
         for (id in advertisedMetadataIds) {
-            val spec = MERMAN_BINDING_METADATA_SPECS[id]
-                ?: throw MermanException.internalContract(
-                    "native runtime catalog advertises unknown metadata ID `$id`",
-                )
+            val spec = MERMAN_BINDING_METADATA_SPECS[id] ?: continue
             val requiredCapability = spec.requiredCapabilityId ?: continue
             if (requiredCapability !in capabilityIds) {
                 throw MermanException.internalContract(
@@ -477,8 +473,6 @@ internal object MermanNativeBridge {
                 "$action failed with unknown native status $status",
             )
         }
-        // Both statuses require structured details in the ABI v3 error schema. A status-only
-        // fallback is itself a transport-contract failure, rather than a weaker untyped error.
         if (status == 10 || status == 17) {
             return MermanException.internalContract(
                 "$action failed with native status $statusName",

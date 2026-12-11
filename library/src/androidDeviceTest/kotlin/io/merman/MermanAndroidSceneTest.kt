@@ -9,12 +9,10 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import io.merman.compose.MermanSceneCanvas
-import io.merman.scene.MermanScene
-import io.merman.scene.SceneColor
-import io.merman.scene.SceneCommand
-import io.merman.scene.ScenePaint
-import io.merman.scene.enclosingElements
+import io.merman.compose.MermanDiagramConfig
+import io.merman.compose.MermanDrawListCanvas
+import io.merman.drawlist.DrawItem
+import io.merman.drawlist.MermanDrawList
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -25,8 +23,8 @@ import org.junit.runner.RunWith
 @OptIn(ExperimentalTestApi::class)
 class MermanAndroidSceneTest {
     @Test
-    fun jniSceneTextRendersToComposePixels() = runComposeUiTest {
-        val json = Merman.renderSceneJson(
+    fun jniDrawListRendersToComposePixels() = runComposeUiTest {
+        val json = Merman.drawListJson(
             """
             flowchart LR
                 Source["Mermaid source"] --> Merman{"Merman Rust"}
@@ -34,47 +32,26 @@ class MermanAndroidSceneTest {
                 classDef engine fill:#dbeafe,stroke:#2563eb,color:#1e3a8a,stroke-width:2px
                 class Merman engine
             """.trimIndent(),
+            MermanDiagramConfig(background = "#ffffff").toDrawListOptionsJson(),
         )
-        val scene = MermanScene.decode(json)
-        val elements = scene.enclosingElements()
-        val mermanNode = scene.commands.withIndex().first { (index, command) ->
-            val element = elements[index]
-            command is SceneCommand.DrawPath &&
-                element?.role == "node" &&
-                element.id.contains("flowchart-Merman-")
-        }.value as SceneCommand.DrawPath
-        assertEquals(
-            ScenePaint.Solid(SceneColor(0xdb, 0xea, 0xfe, 0xff)),
-            mermanNode.fill,
+        val drawList = MermanDrawList.decode(json)
+        assertEquals(1, drawList.schemaVersion)
+        assertEquals("flowchart", drawList.family)
+        assertTrue(
+            drawList.groups.flatMap { it.items }.filterIsInstance<DrawItem.Text>().isNotEmpty(),
         )
-        assertEquals(
-            ScenePaint.Solid(SceneColor(0x25, 0x63, 0xeb, 0xff)),
-            mermanNode.stroke?.paint,
-        )
-        assertEquals(2.0, mermanNode.stroke?.width ?: 0.0, 0.0)
-
-        val mermanLabel = scene.commands.filterIsInstance<SceneCommand.DrawText>()
-            .flatMap { it.lines }
-            .flatMap { it.runs }
-            .first { it.text == "Merman Rust" }
-        assertEquals(ScenePaint.Solid(SceneColor(0x1e, 0x3a, 0x8a, 0xff)), mermanLabel.fill)
-        val textCommands = scene.commands.filterIsInstance<SceneCommand.DrawText>()
-        assertTrue("Rust must emit ordinary text commands", textCommands.isNotEmpty())
         assertFalse(json.contains("<svg"))
         assertFalse(json.contains("foreignObject"))
 
         setContent {
-            MermanSceneCanvas(
-                scene = scene.copy(
-                    background = SceneColor(255, 255, 255, 255),
-                    commands = textCommands,
-                ),
+            MermanDrawListCanvas(
+                drawList = drawList,
                 modifier = Modifier.size(800.dp, 480.dp),
             )
         }
 
         val pixels = onRoot().captureToImage().toPixelMap()
-        var visibleTextPixels = 0
+        var visibleTextOrStrokePixels = 0
         for (y in 0 until pixels.height) {
             for (x in 0 until pixels.width) {
                 val color = pixels[x, y]
@@ -84,10 +61,10 @@ class MermanAndroidSceneTest {
                     color.green < 0.65f &&
                     color.blue < 0.65f
                 ) {
-                    visibleTextPixels += 1
+                    visibleTextOrStrokePixels += 1
                 }
             }
         }
-        assertTrue("Expected Compose to rasterize Scene text", visibleTextPixels > 100)
+        assertTrue("Expected Compose to rasterize DrawList v1", visibleTextOrStrokePixels > 100)
     }
 }

@@ -2,8 +2,8 @@ package io.merman.compose
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -12,76 +12,144 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.merman.Merman
 import io.merman.MermanEngine
 import io.merman.MermanEngineServices
-import io.merman.scene.MermanScene
+import io.merman.MermanException
+import io.merman.drawlist.MermanDrawList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Renders Mermaid source directly through Merman Scene JSON and Compose Canvas.
+ * Renders Mermaid source directly through Merman DrawList v1 JSON and Compose [MermanDrawListCanvas].
  *
- * No WebView, browser DOM, SVG decoder, bitmap export, or third-party image loader participates in
- * this path. Rust performs parsing and layout once, then Compose draws resolved geometry, colors,
- * platform text runs, and RaTeX commands on every supported target.
+ * No WebView, browser DOM, SVG decoder, bitmap export, or Material3 dependency participates in this
+ * path. Rust performs parsing and layout once (measuring labels via [rememberMermanTextMeasurer]),
+ * then Compose paints resolved geometry, colors, platform text runs, and RaTeX math outlines across
+ * Android, iOS, Desktop JVM, Kotlin/JS, and Kotlin/WasmJS.
  *
- * Rendering restarts when [source] or [optionsJson] changes. Give [modifier] bounded dimensions
- * when its parent does not constrain children; the scene is aspect-fit into those dimensions.
+ * If [unsupportedFallbackContent] is supplied and a diagram hits a DrawList v1 admission refusal
+ * (for example one of the 14 diagram families not yet supported by DrawList v1, or explicit
+ * `handDrawn` / rich HTML labels), the host can lazily obtain the engine's built-in `renderSvg`
+ * output via `svgFallback()` and display it with a host-chosen renderer.
  */
 @Composable
 fun MermanDiagram(
     source: String,
     modifier: Modifier = Modifier,
-    optionsJson: String? = null,
-    loadingContent: @Composable () -> Unit = { CircularProgressIndicator() },
-    errorContent: @Composable (Throwable) -> Unit = { error ->
-        Text(error.message ?: "Unable to render Mermaid diagram")
+    config: MermanDiagramConfig = MermanDiagramConfig.Default,
+    onInteractionClick: ((DrawGroupInteractionEvent) -> Unit)? = null,
+    loadingContent: @Composable () -> Unit = {},
+    errorContent: @Composable (MermanException) -> Unit = { error ->
+        BasicText(
+            text = error.message ?: "Unable to render Mermaid diagram",
+            modifier = Modifier.padding(12.dp),
+            style = TextStyle(color = Color(0xFFB91C1C), fontSize = 13.sp),
+        )
     },
+    unsupportedFallbackContent: (@Composable (svgFallback: () -> String, error: MermanException) -> Unit)? = null,
 ) {
     val textMeasurer = rememberMermanTextMeasurer()
-    var state by remember(source, optionsJson) {
+    var state by remember {
         mutableStateOf<MermanDiagramState>(MermanDiagramState.Loading)
     }
 
-    LaunchedEffect(source, optionsJson, textMeasurer) {
-        state = MermanDiagramState.Loading
+    LaunchedEffect(source, config, textMeasurer) {
+        if (state !is MermanDiagramState.Ready) {
+            state = MermanDiagramState.Loading
+        }
         state = try {
             Merman.initialize()
-            val scene = withContext(Dispatchers.Default) {
-                // Rust lays the diagram out before anything is painted, so it measures labels
-                // through the same Compose text stack the canvas draws with. Without this the
-                // engine falls back to a font-agnostic estimate and labels overflow their boxes.
+            val drawList = withContext(Dispatchers.Default) {
+                val optionsJson = config.toDrawListOptionsJson(source)
                 MermanEngine(
                     optionsJson = optionsJson,
                     services = MermanEngineServices(textMeasurer = textMeasurer),
                 ).use { engine ->
-                    MermanScene.decode(engine.renderSceneJson(source))
+                    MermanDrawList.decode(engine.drawListJson(source))
                 }
             }
-            MermanDiagramState.Ready(scene)
+            MermanDiagramState.Ready(drawList)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Throwable) {
-            MermanDiagramState.Failed(error)
+            val mermanError = error as? MermanException
+                ?: MermanException(error.message ?: "Unable to render Mermaid diagram")
+            MermanDiagramState.Failed(mermanError)
         }
     }
 
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         when (val current = state) {
             MermanDiagramState.Loading -> loadingContent()
-            is MermanDiagramState.Failed -> errorContent(current.error)
-            is MermanDiagramState.Ready -> MermanSceneCanvas(
-                scene = current.scene,
+            is MermanDiagramState.Failed -> {
+                if (unsupportedFallbackContent != null && current.error.isDrawListAdmissionFailure()) {
+                    val svgProvider = remember(source, config, textMeasurer) {
+                        var cachedSvg: String? = null
+                        return@remember {
+                            cachedSvg ?: MermanEngine(
+                                optionsJson = config.toSvgFallbackOptionsJson(),
+                                services = MermanEngineServices(textMeasurer = textMeasurer),
+                            ).use { engine ->
+                                engine.renderSvg(source)
+                            }.also { cachedSvg = it }
+                        }
+                    }
+                    unsupportedFallbackContent(svgProvider, current.error)
+                } else {
+                    errorContent(current.error)
+                }
+            }
+            is MermanDiagramState.Ready -> MermanDrawListCanvas(
+                drawList = current.drawList,
                 modifier = Modifier.fillMaxSize(),
+                onInteractionClick = onInteractionClick,
             )
         }
     }
 }
 
+/** Convenience overload accepting raw Options JSON v4 directly. */
+@Composable
+fun MermanDiagram(
+    source: String,
+    optionsJson: String?,
+    modifier: Modifier = Modifier,
+    applyCompactDefaults: Boolean = true,
+    loadingContent: @Composable () -> Unit = {},
+    errorContent: @Composable (MermanException) -> Unit = { error ->
+        BasicText(
+            text = error.message ?: "Unable to render Mermaid diagram",
+            modifier = Modifier.padding(12.dp),
+            style = TextStyle(color = Color(0xFFB91C1C), fontSize = 13.sp),
+        )
+    },
+) {
+    MermanDiagram(
+        source = source,
+        modifier = modifier,
+        config = MermanDiagramConfig(
+            applyCompactDefaults = applyCompactDefaults,
+            rawOptionsJson = optionsJson,
+        ),
+        loadingContent = loadingContent,
+        errorContent = errorContent,
+    )
+}
+
+private fun MermanException.isDrawListAdmissionFailure(): Boolean {
+    // Parse errors (code 5) and no-diagram (code 4) are syntax errors, whereas render/unsupported
+    // errors (code 6 / 7) indicate a valid Mermaid diagram rejected by DrawList v1 admission.
+    return code == 6 || code == 7
+}
+
 private sealed interface MermanDiagramState {
     data object Loading : MermanDiagramState
-    data class Ready(val scene: MermanScene) : MermanDiagramState
-    data class Failed(val error: Throwable) : MermanDiagramState
+    data class Ready(val drawList: MermanDrawList) : MermanDiagramState
+    data class Failed(val error: MermanException) : MermanDiagramState
 }

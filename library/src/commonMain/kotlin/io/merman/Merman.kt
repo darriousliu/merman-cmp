@@ -1,8 +1,8 @@
 package io.merman
 
-/** Stateless entry point for discovery and one-shot Merman operations. */
+/** Stateless entry point for discovery and one-shot Merman rendering operations. */
 expect object Merman {
-    /** Transport-specific API version (Android 2, native C 3, Web 5). */
+    /** Transport-specific API version (Android 2, native C 4, Web 12). */
     val TRANSPORT_API_VERSION: Int
 
     /** Kotlin-style alias for [TRANSPORT_API_VERSION]. */
@@ -28,37 +28,19 @@ expect object Merman {
         uri: String? = null,
     ): MermanOperationResult
 
+    fun drawListJson(source: String, optionsJson: String? = null): String
     fun renderSvg(source: String, optionsJson: String? = null): String
-    fun renderSceneJson(source: String, optionsJson: String? = null): String
-    fun renderAscii(source: String, optionsJson: String? = null): String
-    fun renderPng(source: String, optionsJson: String? = null): ByteArray
-    fun renderPngResult(source: String, optionsJson: String? = null): MermanOperationResult
-    fun renderJpeg(source: String, optionsJson: String? = null): ByteArray
-    fun renderJpegResult(source: String, optionsJson: String? = null): MermanOperationResult
-    fun renderPdf(source: String, optionsJson: String? = null): ByteArray
-    fun renderPdfResult(source: String, optionsJson: String? = null): MermanOperationResult
     fun parseJson(source: String, optionsJson: String? = null): String
     fun layoutJson(source: String, optionsJson: String? = null): String
-    fun analyzeJson(source: String, optionsJson: String? = null): String
-    fun analysisFactsJson(source: String, optionsJson: String? = null): String
-    fun analyzeDocumentJson(
-        source: String,
-        uri: String,
-        optionsJson: String? = null,
-    ): String
-    fun analyzeDocumentFactsJson(
-        source: String,
-        uri: String,
-        optionsJson: String? = null,
-    ): String
-    fun validateJson(source: String, optionsJson: String? = null): String
+    fun edgeGeometryJson(source: String, optionsJson: String? = null): String
     fun svgPlanJson(source: String, optionsJson: String? = null): String
+    fun exportThemePresetJson(presetId: String): String
+    fun resolveThemeJson(requestJson: String): String
+
     fun supportedDiagramsJson(): String
     fun runtimeCatalogJson(): String
     fun metadataJson(id: String): String
-    fun asciiCapabilitiesJson(): String
     fun diagramFamilyCapabilitiesJson(): String
-    fun lintRuleCatalogJson(): String
     fun supportedThemesJson(): String
-    fun presentationCatalogJson(): String
+    fun themeCatalogJson(): String
 }

@@ -17,9 +17,9 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.Locale
 
-private const val NATIVE_ABI_VERSION = 3
+private const val NATIVE_ABI_VERSION = 4
 private const val NATIVE_MINIMUM_PREFIX_LAYOUT_DIGEST =
-    "sha256:623c099f91282a88bf4d4e9cc7cdf728fc39c3b71a3ae7392007dd74f2b6ab41"
+    "sha256:625a760f4d5514b346e13e514c3095e202eb718497c410634d7c5bfd3e1fdce2"
 
 internal const val NATIVE_STATUS_OK = 0
 
@@ -38,7 +38,10 @@ private object NativeOperation {
         MermanBindingOperationId.DOCUMENT_ANALYSIS_JSON to 11,
         MermanBindingOperationId.DOCUMENT_ANALYSIS_FACTS_JSON to 12,
         MermanBindingOperationId.SVG_PLAN_JSON to 13,
-        MermanBindingOperationId.SCENE_JSON to 14,
+        MermanBindingOperationId.EDGE_GEOMETRY_JSON to 14,
+        MermanBindingOperationId.RESOLVE_THEME to 18,
+        MermanBindingOperationId.EXPORT_THEME_PRESET to 19,
+        MermanBindingOperationId.DRAW_LIST_JSON to 20,
     )
 
     fun code(operationId: String): Int = codes[operationId]
@@ -243,6 +246,9 @@ internal class MermanNativeApi : Structure() {
     @JvmField
     var executeCollectControlled: Pointer? = null
 
+    @JvmField
+    var engineNewWithFonts: Pointer? = null
+
     override fun getFieldOrder(): List<String> = listOf(
         "structSize",
         "abiVersion",
@@ -261,6 +267,7 @@ internal class MermanNativeApi : Structure() {
         "operationControlCancel",
         "operationControlRelease",
         "executeCollectControlled",
+        "engineNewWithFonts",
     )
 }
 
@@ -646,12 +653,13 @@ internal object MermanNativeRuntime {
         )
         if (actualDigest != NATIVE_MINIMUM_PREFIX_LAYOUT_DIGEST) {
             throw MermanException.internalContract(
-                "Merman native ABI minimum-prefix layout digest does not match ABI 3",
+                "Merman native ABI minimum-prefix layout digest does not match ABI 4",
             )
         }
-        if (api.structSize < api.size()) {
+        val controlledPrefixSize = api.size() - Native.POINTER_SIZE
+        if (api.structSize < controlledPrefixSize) {
             throw MermanException.internalContract(
-                "Merman native ABI 3 table does not expose operation-control functions",
+                "Merman native ABI 4 table does not expose operation-control functions",
             )
         }
 
@@ -745,7 +753,7 @@ private fun currentNativePlatform(): NativePlatform {
 
 private fun Pointer?.requiredFunction(name: String): Function = this?.let(Function::getFunction)
     ?: throw MermanException.internalContract(
-        "Merman native ABI 3 function `$name` is unavailable",
+        "Merman native ABI 4 function `$name` is unavailable",
     )
 
 private fun ByteArray.requiredUtf8(description: String): String {

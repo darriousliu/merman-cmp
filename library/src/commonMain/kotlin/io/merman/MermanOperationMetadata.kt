@@ -15,9 +15,6 @@ data class MermanOperationMetadata(
 ) {
     /**
      * Complete metadata document, including fields unknown to this SDK version.
-     *
-     * Compose Multiplatform API note: this is a kotlinx.serialization [JsonObject], replacing the
-     * Android-only `org.json.JSONObject` returned by the original Android binding.
      */
     val jsonObject: JsonObject
         get() = checkNotNull(parseMermanJsonObjectOrNull(rawJson)) {
@@ -28,6 +25,34 @@ data class MermanOperationMetadata(
 /** Open output-plan vocabulary carried by [MermanOperationMetadata]. */
 abstract class MermanOutputPlan internal constructor() {
     abstract val kind: String
+}
+
+/** Schema-4 terminal projection and viewport outcome for the ASCII operation. */
+data class MermanAsciiOutputPlan(
+    val schemaVersion: Int,
+    val family: String,
+    val projection: String,
+    val encoding: String,
+    val primaryWidth: Long?,
+    val primaryHeight: Long?,
+    val emittedWidth: Long,
+    val emittedHeight: Long,
+    val widthProfile: String,
+    val layoutProfile: String?,
+    val requestedLayoutProfile: String,
+    val requestedGraphPresentation: String,
+    val compactAttempted: Boolean,
+    val requestedMaxWidth: Long?,
+    val primaryOverflowed: Boolean?,
+    val emittedOverflowed: Boolean,
+    val outcome: String,
+    val fallbackCapability: String,
+    val fallbackAttempted: Boolean,
+    val fallbackReason: String?,
+    val trimmed: Boolean,
+    val lossiness: String,
+) : MermanOutputPlan() {
+    override val kind: String = "ascii"
 }
 
 /** Effective raster dimensions after resource-limit planning. */
@@ -60,10 +85,6 @@ data class MermanUnknownOutputPlan(
     override val kind: String,
     val rawJson: String,
 ) : MermanOutputPlan() {
-    /**
-     * Compose Multiplatform API note: this is a kotlinx.serialization [JsonObject], replacing the
-     * Android-only `org.json.JSONObject` returned by the original Android binding.
-     */
     val jsonObject: JsonObject
         get() = checkNotNull(parseMermanJsonObjectOrNull(rawJson)) {
             "Validated Merman output plan is no longer a JSON object"

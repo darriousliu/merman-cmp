@@ -1,10 +1,3 @@
-import groovy.json.JsonOutput
-import groovy.json.JsonSlurper
-import org.gradle.api.Action
-import org.gradle.api.Task
-import org.jetbrains.kotlin.gradle.targets.js.npm.tasks.RootPackageJsonTask
-import java.io.Serializable
-
 plugins {
     // this is necessary to avoid the plugins to be loaded multiple times
     // in each subproject's classloader
@@ -17,40 +10,6 @@ plugins {
     alias(libs.plugins.androidLint) apply false
     alias(libs.plugins.mavenPublish) apply false
     alias(libs.plugins.serialization) apply false
-}
-
-// Published JS/Wasm metadata keeps the real npm coordinate. Local builds resolve
-// that coordinate to the package produced by prepare-web-rust.sh, because a
-// checkout may target a Merman release before its npm package is publicly live.
-// Both generated roots live at build/{js,wasm}, so this remains portable in yarn.lock.
-val localMermanWebResolution = "link:../../library/npm/@mermanjs/web-scene"
-
-class InjectLocalNpmResolution(
-    private val dependencyName: String,
-    private val resolution: String,
-) : Action<Task>, Serializable {
-    override fun execute(task: Task) {
-        val packageJsonFile = (task as RootPackageJsonTask).rootPackageJsonFile.get().asFile
-        val parsed = JsonSlurper().parse(packageJsonFile) as Map<*, *>
-        val packageJson = linkedMapOf<String, Any?>().apply {
-            parsed.forEach { (key, value) -> put(key.toString(), value) }
-        }
-        val resolutions = (packageJson["resolutions"] as? Map<*, *>)
-            ?.entries
-            ?.associate { (key, value) -> key.toString() to value.toString() }
-            ?.toMutableMap()
-            ?: linkedMapOf()
-        resolutions[dependencyName] = resolution
-        packageJson["resolutions"] = resolutions
-        packageJsonFile.writeText(
-            JsonOutput.prettyPrint(JsonOutput.toJson(packageJson)) + "\n",
-        )
-    }
-}
-
-tasks.withType<RootPackageJsonTask>().configureEach {
-    inputs.property("localMermanWebResolution", localMermanWebResolution)
-    doLast(InjectLocalNpmResolution("@mermanjs/web-scene", localMermanWebResolution))
 }
 
 data class DesktopNativeModule(

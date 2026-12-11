@@ -3,19 +3,28 @@
 package io.merman
 
 import io.merman.internal.MermanBindingMetadataId
+import io.merman.internal.MermanBindingOperationId
 import io.merman.internal.bridge.awaitMerman
+import io.merman.internal.bridge.extractWebBindingErrorJsonOrNull
 import io.merman.internal.bridge.initMermanWeb
+import io.merman.internal.bridge.mermanWebDrawListJson
+import io.merman.internal.bridge.mermanWebEdgeGeometryJson
+import io.merman.internal.bridge.mermanWebExportThemePresetJson
+import io.merman.internal.bridge.mermanWebLayoutJson
 import io.merman.internal.bridge.mermanWebMetadataJson
 import io.merman.internal.bridge.mermanWebPackageVersion
-import io.merman.internal.bridge.mermanWebRenderSceneJson
+import io.merman.internal.bridge.mermanWebParseJson
+import io.merman.internal.bridge.mermanWebRenderSvg
+import io.merman.internal.bridge.mermanWebResolveThemeJson
 import io.merman.internal.bridge.mermanWebRuntimeCatalogJson
+import io.merman.internal.bridge.mermanWebSvgPlanJson
 import io.merman.internal.bridge.mermanWebTransportApiVersion
 import kotlin.js.ExperimentalWasmJsInterop
 import kotlin.js.JsAny
 import kotlin.js.Promise
 
 actual object Merman {
-    actual val TRANSPORT_API_VERSION: Int = 5
+    actual val TRANSPORT_API_VERSION: Int = 12
 
     actual val transportApiVersion: Int
         get() = if (initialized) {
@@ -35,8 +44,7 @@ actual object Merman {
             val actualVersion = mermanWebTransportApiVersion()
             if (actualVersion != TRANSPORT_API_VERSION) {
                 throw MermanException.internalContract(
-                    "Merman Web transport API is ${actualVersion}; expected " +
-                        TRANSPORT_API_VERSION,
+                    "Merman Web transport API is $actualVersion; expected $TRANSPORT_API_VERSION",
                 )
             }
             initialized = true
@@ -57,10 +65,39 @@ actual object Merman {
         source: String,
         optionsJson: String?,
         uri: String?,
-    ): MermanOperationResult = throw MermanException.unsupportedOperation(
-        "The Web transport has no generic result-envelope operation for ${operationId}; " +
-            "use the typed Merman function instead.",
-    )
+    ): MermanOperationResult {
+        val (mediaType, text) = when (operationId) {
+            MermanBindingOperationId.DRAW_LIST_JSON ->
+                "application/json" to drawListJson(source, optionsJson)
+            MermanBindingOperationId.SVG ->
+                "image/svg+xml" to renderSvg(source, optionsJson)
+            MermanBindingOperationId.SEMANTIC_JSON ->
+                "application/json" to parseJson(source, optionsJson)
+            MermanBindingOperationId.LAYOUT_JSON ->
+                "application/json" to layoutJson(source, optionsJson)
+            MermanBindingOperationId.EDGE_GEOMETRY_JSON ->
+                "application/json" to edgeGeometryJson(source, optionsJson)
+            MermanBindingOperationId.SVG_PLAN_JSON ->
+                "application/json" to svgPlanJson(source, optionsJson)
+            MermanBindingOperationId.EXPORT_THEME_PRESET ->
+                "application/json" to exportThemePresetJson(source)
+            MermanBindingOperationId.RESOLVE_THEME ->
+                "application/json" to resolveThemeJson(source)
+            else -> throw MermanException.unsupportedOperation(
+                "The @mermanjs/web-render transport does not expose operation `$operationId`.",
+            )
+        }
+        val data = text.encodeToByteArray()
+        val metadataJson = "{\"version\":1,\"operation_id\":\"$operationId\"," +
+            "\"media_type\":\"$mediaType\",\"runtime_policy\":\"deterministic\"," +
+            "\"byte_length\":${data.size},\"output_plan\":null}"
+        return MermanOperationResult(
+            operationId = operationId,
+            mediaType = mediaType,
+            data = data,
+            metadataJson = metadataJson,
+        )
+    }
 
     actual fun execute(
         operationId: String,
@@ -68,81 +105,68 @@ actual object Merman {
         control: MermanOperationControl,
         optionsJson: String?,
         uri: String?,
-    ): MermanOperationResult = throw MermanException.unsupportedOperation(
-        "The Web transport does not expose controlled generic execution for ${operationId}.",
-    )
+    ): MermanOperationResult {
+        control.throwIfCancelled()
+        return execute(operationId, source, optionsJson, uri)
+    }
 
-    actual fun renderSvg(source: String, optionsJson: String?): String =
-        throw unsupportedOperation("SVG output")
+    actual fun drawListJson(source: String, optionsJson: String?): String =
+        initializedCall("render DrawList JSON") { mermanWebDrawListJson(source, optionsJson) }
 
-    actual fun renderSceneJson(source: String, optionsJson: String?): String =
-        initializedCall("render a native scene") { mermanWebRenderSceneJson(source, optionsJson) }
-
-    /** Renders a scene whose layout is measured by [textMeasurer] instead of the built-in model. */
-    internal fun renderSceneJson(
+    internal fun drawListJson(
         source: String,
         optionsJson: String?,
         textMeasurer: MermanTextMeasurer,
-    ): String = initializedCall("render a host-measured native scene") {
-        mermanWebRenderSceneJson(source, optionsJson, textMeasurer)
+    ): String = initializedCall("render host-measured DrawList JSON") {
+        mermanWebDrawListJson(source, optionsJson, textMeasurer)
     }
 
-    actual fun renderAscii(source: String, optionsJson: String?): String =
-        throw unsupportedOperation("ASCII output")
+    actual fun renderSvg(source: String, optionsJson: String?): String =
+        initializedCall("render SVG") { mermanWebRenderSvg(source, optionsJson) }
 
-    actual fun renderPng(source: String, optionsJson: String?): ByteArray =
-        throw unsupportedBinary("PNG")
-
-    actual fun renderPngResult(
+    internal fun renderSvg(
         source: String,
         optionsJson: String?,
-    ): MermanOperationResult = throw unsupportedBinary("PNG")
-
-    actual fun renderJpeg(source: String, optionsJson: String?): ByteArray =
-        throw unsupportedBinary("JPEG")
-
-    actual fun renderJpegResult(
-        source: String,
-        optionsJson: String?,
-    ): MermanOperationResult = throw unsupportedBinary("JPEG")
-
-    actual fun renderPdf(source: String, optionsJson: String?): ByteArray =
-        throw unsupportedBinary("PDF")
-
-    actual fun renderPdfResult(
-        source: String,
-        optionsJson: String?,
-    ): MermanOperationResult = throw unsupportedBinary("PDF")
+        textMeasurer: MermanTextMeasurer,
+    ): String = initializedCall("render host-measured SVG") {
+        mermanWebRenderSvg(source, optionsJson, textMeasurer)
+    }
 
     actual fun parseJson(source: String, optionsJson: String?): String =
-        throw unsupportedOperation("semantic JSON output")
+        initializedCall("parse semantic JSON") { mermanWebParseJson(source, optionsJson) }
 
     actual fun layoutJson(source: String, optionsJson: String?): String =
-        throw unsupportedOperation("layout JSON output")
+        initializedCall("render layout JSON") { mermanWebLayoutJson(source, optionsJson) }
 
-    actual fun analyzeJson(source: String, optionsJson: String?): String =
-        throw unsupportedOperation("analysis output")
-
-    actual fun analysisFactsJson(source: String, optionsJson: String?): String =
-        throw unsupportedOperation("analysis facts output")
-
-    actual fun analyzeDocumentJson(
+    internal fun layoutJson(
         source: String,
-        uri: String,
         optionsJson: String?,
-    ): String = throw unsupportedOperation("document analysis output")
+        textMeasurer: MermanTextMeasurer,
+    ): String = initializedCall("render host-measured layout JSON") {
+        mermanWebLayoutJson(source, optionsJson, textMeasurer)
+    }
 
-    actual fun analyzeDocumentFactsJson(
+    actual fun edgeGeometryJson(source: String, optionsJson: String?): String =
+        initializedCall("render edge geometry JSON") {
+            mermanWebEdgeGeometryJson(source, optionsJson)
+        }
+
+    internal fun edgeGeometryJson(
         source: String,
-        uri: String,
         optionsJson: String?,
-    ): String = throw unsupportedOperation("document analysis facts output")
-
-    actual fun validateJson(source: String, optionsJson: String?): String =
-        throw unsupportedOperation("validation output")
+        textMeasurer: MermanTextMeasurer,
+    ): String = initializedCall("render host-measured edge geometry JSON") {
+        mermanWebEdgeGeometryJson(source, optionsJson, textMeasurer)
+    }
 
     actual fun svgPlanJson(source: String, optionsJson: String?): String =
-        throw unsupportedOperation("SVG plan output")
+        initializedCall("plan SVG output") { mermanWebSvgPlanJson(source, optionsJson) }
+
+    actual fun exportThemePresetJson(presetId: String): String =
+        initializedCall("export Theme v2 preset") { mermanWebExportThemePresetJson(presetId) }
+
+    actual fun resolveThemeJson(requestJson: String): String =
+        initializedCall("resolve Theme v2 document") { mermanWebResolveThemeJson(requestJson) }
 
     actual fun supportedDiagramsJson(): String =
         metadataJson(MermanBindingMetadataId.SUPPORTED_DIAGRAMS)
@@ -151,22 +175,16 @@ actual object Merman {
         initializedCall("read the runtime catalog") { mermanWebRuntimeCatalogJson() }
 
     actual fun metadataJson(id: String): String =
-        initializedCall("read metadata ${id}") { mermanWebMetadataJson(id) }
-
-    actual fun asciiCapabilitiesJson(): String =
-        throw unsupportedOperation("ASCII capability metadata")
+        initializedCall("read metadata $id") { mermanWebMetadataJson(id) }
 
     actual fun diagramFamilyCapabilitiesJson(): String =
         metadataJson(MermanBindingMetadataId.DIAGRAM_FAMILY_CAPABILITIES)
 
-    actual fun lintRuleCatalogJson(): String =
-        throw unsupportedOperation("lint rule metadata")
-
     actual fun supportedThemesJson(): String =
         metadataJson(MermanBindingMetadataId.SUPPORTED_THEMES)
 
-    actual fun presentationCatalogJson(): String =
-        metadataJson(MermanBindingMetadataId.PRESENTATION_CATALOG)
+    actual fun themeCatalogJson(): String =
+        metadataJson(MermanBindingMetadataId.THEME_CATALOG)
 
     internal fun ensureInitialized() {
         if (!initialized) {
@@ -180,14 +198,6 @@ actual object Merman {
         ensureInitialized()
         return webCall(action, call)
     }
-
-    private fun unsupportedBinary(format: String): MermanException =
-        unsupportedOperation("${format} output")
-
-    private fun unsupportedOperation(operation: String): MermanException =
-        MermanException.unsupportedOperation(
-            "The @mermanjs/web-scene artifact does not expose ${operation}.",
-        )
 }
 
 internal inline fun <T> webCall(action: String, call: () -> T): T = try {
@@ -196,6 +206,8 @@ internal inline fun <T> webCall(action: String, call: () -> T): T = try {
     throw error.asMermanWebException(action)
 }
 
-internal fun Throwable.asMermanWebException(action: String): MermanException =
-    this as? MermanException
-        ?: MermanException(message ?: "Merman failed to ${action}")
+internal fun Throwable.asMermanWebException(action: String): MermanException {
+    if (this is MermanException) return this
+    extractWebBindingErrorJsonOrNull()?.let { return MermanException(it) }
+    return MermanException(message ?: "Merman failed to $action")
+}
