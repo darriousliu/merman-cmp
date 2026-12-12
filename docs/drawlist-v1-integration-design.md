@@ -214,7 +214,7 @@ flowchart TD
 ### 5.1 模块结构、依赖精简与底层 API 收敛
 
 1. **维持单模块 `:library`，移除 `compose.material3` 依赖**：
-   - 保持单一 Maven 发布构件 `io.github.latias94:merman`（外加 JVM 分平台 `merman-native-*` 运行时包），降低下游接入心智负担。
+   - 保持单一 Maven 发布构件 `io.github.darriousliu:merman`（外加 JVM 分平台 `merman-native-*` 运行时包），降低下游接入心智负担。
    - 从 `library/build.gradle.kts` 中**移除 `compose.material3` 依赖**，仅依赖 `compose.runtime`、`compose.ui`、`compose.foundation`。`MermanDiagram` 默认 `loadingContent` 置为空实现 `{}`，`errorContent` 采用 `androidx.compose.foundation.text.BasicText` 轻量展示错误信息，彻底消除 Material3 Alpha 版本冲突。
 2. **底层 `Merman` / `MermanEngine` 公共 API 按渲染档位收敛**：
    - 由于五端二进制统一聚焦渲染（均不包含 `analysis`/`fixes`/`ascii`/`png`/`jpeg`/`pdf`），同步清理旧版遗留的不可用空壳方法（`renderAscii`、`analyzeJson`、`analysisFactsJson`、`analyzeDocument*`、`validateJson`、`renderPng*`、`renderJpeg*`、`renderPdf*`、`asciiCapabilitiesJson`、`lintRuleCatalogJson`）。
@@ -297,6 +297,6 @@ fun MermanDiagram(
 | :--- | :--- | :--- |
 | **1. 能力定位与体积裁剪** | **聚焦图表渲染 + 保留四大布局 + `math`** | Web 依赖官方 `@mermanjs/web-render@0.12.3`；Native 三端按 `all-diagrams, draw-list, svg, math, layout-dagre, layout-elk, layout-cytoscape, layout-shoal` 编译，剔除 `analysis`/`fixes`/`ascii`/`png`/`jpeg`/`pdf` 并收敛底层不可用 API。 |
 | **2. 默认准入配置策略** | **底层原样透传 + UI 层默认保持 `dagre` 注入安全底座** | `Merman` / `MermanEngine` 原样透传 `optionsJson`；`MermanDiagram` 默认保持 `dagre` 布局，自动在 `site_config` 合入 `look: "classic"`、`htmlLabels: false`、`flowchart: { htmlLabels: false, curve: "linear" }`、`class/state.htmlLabels: false`、`elk.lineHops: false` 及 `draw_list.expand_markers: true`。 |
-| **3. 模块结构与 UI 依赖** | **维持单模块 `:library`，移除 `compose.material3` 依赖** | 保持 Maven 坐标 `io.github.latias94:merman`，仅依赖 `compose.runtime` / `compose.ui` / `compose.foundation`，默认态用空加载与 `BasicText` 错误提示。 |
+| **3. 模块结构与 UI 依赖** | **维持单模块 `:library`，移除 `compose.material3` 依赖** | 保持 Maven 坐标 `io.github.darriousliu:merman`，仅依赖 `compose.runtime` / `compose.ui` / `compose.foundation`，默认态用空加载与 `BasicText` 错误提示。 |
 | **4. 未覆盖 14 类图表处理** | **默认走 `errorContent` + 可选 `unsupportedFallbackContent` 回调** | 核心库绝不引入平台 WebView 或第三方 SVG 解析器；准入失败时允许宿主通过懒加载回调在全部五端获取同一引擎输出的 `renderSvg` 字符串自行兜底。 |
 | **5. iOS 目标架构范围** | **维持 `iosArm64` + `iosSimulatorArm64`** | 通过 `cinterop` 将 `libmerman_ffi.a` 静态归档进 `.klib`，宿主 iOS App 零额外 XCFramework 配置。 |

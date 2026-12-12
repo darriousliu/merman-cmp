@@ -198,8 +198,8 @@ mavenPublishing {
     }
     coordinates(project.group.toString(), "merman", project.version.toString())
     pom {
-        val projectUrl = "https://github.com/Latias94/merman-cmp"
-        val projectGitUrl = "$projectUrl.git"
+        val repository = providers.gradleProperty("mermanGithubRepository").get()
+        val projectUrl = "https://github.com/$repository"
         name.set("Merman Compose Multiplatform")
         description.set("Compose Multiplatform Mermaid diagram rendering powered by merman")
         url.set(projectUrl)
@@ -217,15 +217,14 @@ mavenPublishing {
         }
         developers {
             developer {
-                id.set("frankorz")
-                name.set("Mingzhen Zhuang")
-                email.set("superfrankie621@gmail.com")
+                name.set("Merman-CMP Contributors")
+                url.set(projectUrl)
             }
         }
         scm {
-            url.set(projectGitUrl)
-            connection.set("scm:git:git://github.com/Latias94/merman-cmp.git")
-            developerConnection.set("scm:git:ssh://git@github.com/Latias94/merman-cmp.git")
+            url.set("$projectUrl.git")
+            connection.set("scm:git:git://github.com/$repository.git")
+            developerConnection.set("scm:git:ssh://git@github.com/$repository.git")
         }
     }
 }

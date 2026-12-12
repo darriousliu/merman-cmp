@@ -6,8 +6,8 @@ import androidx.compose.ui.text.font.FontFamily
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 import org.jetbrains.compose.resources.preloadFont
 
-import io.github.latias94.webapp.generated.resources.NotoSansSC
-import io.github.latias94.webapp.generated.resources.Res
+import io.github.darriousliu.webapp.generated.resources.NotoSansSC
+import io.github.darriousliu.webapp.generated.resources.Res
 
 @OptIn(ExperimentalResourceApi::class)
 @Composable

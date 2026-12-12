@@ -1,86 +1,126 @@
-# Merman Compose Multiplatform
+# Merman-CMP
 
-`merman-cmp` 将上游 Rust [Merman](https://github.com/Latias94/merman) 引擎（当前基线 [`v0.12.3`](https://github.com/Latias94/merman/releases/tag/v0.12.3)）封装为 **Compose Multiplatform** 原生图表渲染库，支持 **Android、iOS、Desktop (JVM)、Kotlin/JS 与 Kotlin/WasmJS** 五端。
+English | [简体中文](README.zh-CN.md)
 
-渲染链路完全基于上游官方的 **`DrawList v1` (`draw-list-json`)** 结构化绘制指令协议：Rust 引擎在布局阶段回调宿主的 Compose `TextMeasurer` 获取目标平台真实字体的排版字宽，随后直接从 `PaintScene` 中间表示输出样式与几何已解析的矢量指令，由 `commonMain` 中的 `MermanDrawListCanvas` 在各平台 Compose `Canvas` 上直接绘制——**全程无 WebView、无浏览器 SVG DOM、无平台 SVG 解码器、无位图编码传输，且核心库零 `compose.material3` 依赖**。
+[![Kotlin Multiplatform](https://img.shields.io/badge/Kotlin-Multiplatform-blue.svg?logo=kotlin)](https://www.jetbrains.com/kotlin-multiplatform/)
+[![Merman](https://img.shields.io/badge/Merman-0.12.3-375a7f.svg)](https://github.com/Latias94/merman/releases/tag/v0.12.3)
+[![License](https://img.shields.io/badge/License-MIT%20OR%20Apache--2.0-orange.svg)](library/build.gradle.kts)
 
-- `:library`：对外发布的单模块库（Maven 坐标 `io.github.latias94:merman`），包含 `io.merman` 引擎 API、`io.merman.drawlist` 数据模型与 `io.merman.compose` UI 组件。
-- `:shared` / `:androidApp` / `:iosApp` / `:desktopApp` / `:webApp`：共享交互式多端 Demo（内置 20 类 DrawList v1 图表预设、布局/主题切换、平移缩放与源码实时编辑）。
-- 架构设计详稿见 [docs/drawlist-v1-integration-design.md](./docs/drawlist-v1-integration-design.md)。
+**Merman-CMP** renders Mermaid diagrams in Compose Multiplatform. Pass Mermaid source to
+`MermanDiagram` in `commonMain` and use the same component on Android, iOS, JVM Desktop, JS and WasmJS.
 
----
+The [Merman](https://github.com/Latias94/merman) Rust engine asks Compose to measure labels during
+layout, then sends DrawList v1 vector commands to a Compose `Canvas`. This path supports
+**20 diagram families** without a WebView, SVG decoder or Material 3 dependency.
+For **14 more families**, the engine can generate SVG for your app to display.
 
-## 支持平台与传输矩阵
+## 🌍 Supported Platforms
 
-| 平台 | Kotlin Target | 底层传输协议 | 原生 / Web 产物形态 |
-| :--- | :--- | :--- | :--- |
-| **Android** (`minSdk 23`) | `android` | JNI Transport v2 | `libmerman_android_jni.so` (`arm64-v8a`, `x86_64`)，随 AAR 自动打包 |
-| **iOS** | `iosArm64`, `iosSimulatorArm64` | Kotlin/Native `cinterop` (C ABI v4) | 静态库 `libmerman_ffi.a`，直接内嵌于 `.klib` |
-| **Desktop JVM** (JDK 17+) | `jvm` | JNA (C ABI v4) | 按宿主平台引入 `merman-native-<os>-<arch>` 动态库构件 |
-| **Web (JS)** | `js(IR)` | `@JsModule` ES Interop (Transport v12) | 官方 npm 包 `@mermanjs/web-render@0.12.3` |
-| **Web (Wasm)** | `wasmJs` | `@JsModule` Wasm Interop (Transport v12) | 官方 npm 包 `@mermanjs/web-render@0.12.3` |
+| Platform | Targets and runtime |
+| --- | --- |
+| Android | API 23+ on `arm64-v8a` and `x86_64`. The AAR includes both JNI v2 libraries. |
+| iOS | `iosArm64` and `iosSimulatorArm64` only. The cinterop KLIB embeds the C ABI v4 static library. |
+| JVM Desktop | Java 17+ on macOS, Linux and Windows. JNA loads a [platform-specific runtime](#jvm-desktop-runtimes) (C ABI v4). |
+| Web | The `js(IR)` and `wasmJs` browser targets share `@mermanjs/web-render@0.12.3` (Web API v12). |
 
----
+## 📷 Diagram Previews
 
-## 核心功能
+| Sequence diagram with RaTeX math | Pie chart of diagram support |
+| :---: | :---: |
+| ![Compose measures label widths for Merman, which converts a summation to paths](docs/previews/merman-v1-02-sequence.png) | ![Merman supports 20 diagram families on Canvas and 14 more through SVG](docs/previews/merman-v1-10-pie.png) |
 
-### 1. 原生支持 DrawList v1 全部 20 类图表族
+Both images come from the [Desktop exporter](desktopApp/src/main/kotlin/io/merman/ExportV1Previews.kt).
+The [sample app](shared/src/commonMain/kotlin/io/merman/App.kt) lets you edit any of the
+[20 presets](shared/src/commonMain/kotlin/io/merman/MermanShowcasePresets.kt), switch layouts
+and themes, pan, zoom and inspect clicks.
 
-以下 **20 类** Mermaid 图表均由 Compose `Canvas` 原生矢量绘制：
+## 🚀 Usage
 
-| 类别 | 支持的图表族（语法标识） |
-| :--- | :--- |
-| **软件工程与架构** | 流程图 (`flowchart` / `graph`)、时序图 (`sequenceDiagram`)、类图 (`classDiagram`)、状态图 (`stateDiagram` / `stateDiagram-v2`)、实体关系图 (`erDiagram`)、C4 架构图 (`C4Context` / `C4Container` / `C4Component` / `C4Dynamic` / `C4Deployment`)、智能体编排流图 (`agentflow-beta`) |
-| **数据统计与分析** | 饼图 (`pie`)、柱线混合图 (`xychart-beta`)、四象限图 (`quadrantChart`)、雷达图 (`radar-beta`)、矩形树图 (`treemap-beta`) |
-| **项目管理与流程** | 甘特图 (`gantt`)、时间轴 (`timeline`)、看板图 (`kanban`)、用户旅程图 (`journey`)、Git 分支演进图 (`gitGraph`) |
-| **结构、语法与协议** | 协议报文图 (`packet-beta`)、语法铁路图 (`railroad-beta`)、目录树图 (`treeView-beta`) |
+### 1. Add Merman with a Gradle version catalog
 
-### 2. 宿主字体精确测量闭环
+This checkout builds [Merman-CMP 0.12.3](gradle.properties) with
+[Merman v0.12.3](https://github.com/Latias94/merman/releases/tag/v0.12.3) on Android, iOS and
+JVM Desktop, and `@mermanjs/web-render@0.12.3` on the web.
 
-- `rememberMermanTextMeasurer()` 使用与实际绘制完全一致的 Compose `TextMeasurer` 与跨端 CSS 字体族映射（具名系统字体 + `sans-serif` / `serif` / `monospace` 回退栈）响应 Rust 布局期的测量回调，从根源消除无头估算导致的节点文字溢出或截断。
+In `settings.gradle.kts`, include `google()` and `mavenCentral()` in your dependency repositories.
+To try this checkout, [publish to Maven Local](#publish-to-maven-local) and add `mavenLocal()`
+before those repositories.
 
-### 3. 四大布局引擎与 RaTeX 原生数学公式
+Merge the following entries into **`gradle/libs.versions.toml`**. A single `merman` key in
+`[versions]` keeps the library and Desktop runtimes in sync. Keep only the Desktop aliases
+for the platforms you ship.
 
-- **四大布局引擎**：完整内置 `Dagre`（经典默认有向图布局）、`Shoal`（Merman 自研新一代布局，支持圆角/样条曲线与跨边界镂空）、`ELK`（大规模多层正交布局）与 `Cytoscape`（力导向布局，供 SVG 兜底图表使用）。
-- **原生矢量数学公式（RaTeX）**：标签内的 LaTeX 公式（如 `$$E = mc^2$$`、`$$\sum_{i=1}^{n} x_i$$`）在 Rust 侧直接烘焙为原生矢量字形轮廓与几何路径，宿主应用无需打包任何 KaTeX 字体或 HTML 渲染器。
+```toml
+[versions]
+merman = "0.12.3"
 
-### 4. 完整 DrawList v1 图元、视觉特性与交互
+[libraries]
+merman = { module = "io.github.darriousliu:merman", version.ref = "merman" }
 
-- 支持全部 8 类绘制原语：`rect`、`circle`、`ellipse`、`polygon`、`path`（含 **SVG 2 Appendix F.6.5/F.6.6 端点参数化椭圆弧 `arcTo` 三次贝塞尔精确拟合**）、`windowedPath`（基于 `PathOperation.Difference` 的布尔镂空裁剪，用于透明背景下的 ER 空心基数环与边标签避让）、`text`、`textRuns`（含 `textLength` 水平缩放对齐）。
-- 支持 `edgeLayers` 跨容器表面对比度叠层重绘、组级局部裁剪与仿射变换矩阵，以及基于硬件离屏图层（`Canvas.saveLayer`）的组透明度合成。
-- 默认开启 `draw_list.expand_markers = true`，由引擎将箭头、UML 菱形/空心三角、ER 鸦爪符号精确展开为矢量路径，同时内置未展开 `markers` 表的客户端几何求解回退。
-- 保留节点与分组的 `id`、`role` 及 `click` 链接 / Tooltip 元数据，支持通过 `onInteractionClick` 监听点击命中事件。
+# JVM Desktop
+mermanMacosArm64 = { module = "io.github.darriousliu:merman-native-darwin-aarch64", version.ref = "merman" }
+mermanMacosX64 = { module = "io.github.darriousliu:merman-native-darwin-x86-64", version.ref = "merman" }
+mermanLinuxArm64 = { module = "io.github.darriousliu:merman-native-linux-aarch64", version.ref = "merman" }
+mermanLinuxX64 = { module = "io.github.darriousliu:merman-native-linux-x86-64", version.ref = "merman" }
+mermanWindowsX64 = { module = "io.github.darriousliu:merman-native-windows-x86-64", version.ref = "merman" }
+```
 
-### 5. 分层 API 设计
-
-- **高层 Compose 组件**：`MermanDiagram` + `MermanDiagramConfig`（默认保留 `dagre` 布局并自动合入经典纯文本准入底座，普通 Mermaid 代码无需手写 YAML frontmatter 即可开箱即渲染）。
-- **底层无 UI 引擎**：`Merman` 单例与可复用 `MermanEngine` 实例原样透传 Options JSON v4，提供 `drawListJson`、`renderSvg`、`parseJson`、`layoutJson`、`edgeGeometryJson`、`svgPlanJson`、主题解析/导出（`resolveThemeJson` / `exportThemePresetJson`）、运行时能力目录查询以及超时/取消/工作量配额控制（`MermanOperationControl`）。
-
----
-
-## 快速接入
-
-### 1. 添加 Gradle 依赖
+In your module's **`build.gradle.kts`**, add `libs.merman` to `commonMain`. Only JVM Desktop
+needs the `jvmMain` block.
 
 ```kotlin
-// build.gradle.kts
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation("io.github.latias94:merman:<version>")
+            implementation(libs.merman)
         }
+
+        // JVM Desktop only. This example targets Apple Silicon.
         jvmMain.dependencies {
-            // Desktop JVM 需按运行宿主引入对应的原生动态库构件（择一或多个）：
-            // merman-native-darwin-aarch64 / merman-native-darwin-x86-64
-            // merman-native-linux-aarch64  / merman-native-linux-x86-64
-            // merman-native-windows-x86-64
-            runtimeOnly("io.github.latias94:merman-native-darwin-aarch64:<version>")
+            runtimeOnly(libs.mermanMacosArm64)
         }
     }
 }
 ```
 
-### 2. 基础渲染与布局/主题配置
+#### JVM Desktop runtimes
+
+Add one `runtimeOnly` dependency for each OS and JVM architecture you distribute.
+The [Desktop sample](desktopApp/build.gradle.kts) selects the runtime for the current host.
+
+| JVM target | Argument to `runtimeOnly(...)` |
+| --- | --- |
+| macOS arm64 | `libs.mermanMacosArm64` |
+| macOS x86_64 | `libs.mermanMacosX64` |
+| Linux arm64 | `libs.mermanLinuxArm64` |
+| Linux x86_64 | `libs.mermanLinuxX64` |
+| Windows x86_64 | `libs.mermanWindowsX64` |
+
+### 2. Render a diagram
+
+Give the diagram a bounded area. It scales to fit and keeps its aspect ratio.
+
+```kotlin
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import io.merman.compose.MermanDiagram
+
+@Composable
+fun ReviewFlow() {
+    MermanDiagram(
+        source = "flowchart LR\n  A[Write] --> B[Review] --> C[Publish]",
+        modifier = Modifier.fillMaxWidth().height(180.dp),
+    )
+}
+```
+
+`MermanDiagram` initializes the engine, measures text with Compose and renders the result.
+Use `loadingContent` and `errorContent` to customize the loading and error states.
+
+### 3. Choose a layout and handle clicks
 
 ```kotlin
 import androidx.compose.foundation.layout.fillMaxSize
@@ -91,111 +131,191 @@ import io.merman.compose.MermanDiagramConfig
 import io.merman.compose.MermanLayout
 
 @Composable
-fun DiagramScreen() {
+fun LinkedDiagram(onLink: (String) -> Unit) {
     MermanDiagram(
         source = """
             flowchart LR
-                Source["Mermaid 源码"] --> Engine["PaintScene · ${'$'}${'$'}E = mc^2${'$'}${'$'}"]
-                Engine --> Canvas{"Compose Canvas"}
-                click Canvas "https://github.com/Latias94/merman" "Merman"
+                Source[Mermaid] --> Engine[Merman] --> Canvas[Compose Canvas]
+                click Engine "https://github.com/Latias94/merman" "Open Merman"
         """.trimIndent(),
         modifier = Modifier.fillMaxSize(),
         config = MermanDiagramConfig(
-            layout = MermanLayout.Auto, // 默认保持 Dagre；可切换 MermanLayout.Shoal / Elk
-            theme = null,               // 支持 "default"、"dark"、"forest"、"prism"、"monograph" 等
-            background = "#FFFFFF",
+            layout = MermanLayout.Shoal,
+            theme = "prism",
+            background = "#ffffff",
         ),
         onInteractionClick = { event ->
-            println("Clicked group=${event.groupId}, href=${event.interaction.href}")
+            event.interaction.href?.let(onLink)
         },
     )
 }
 ```
 
-### 3. 未覆盖图表的可选 SVG 兜底回调
+The callback also exposes `groupId`, `role` and `interaction.tooltip`. Your app decides how to
+handle links and tooltips. For math in flowcharts and sequence diagrams, wrap LaTeX in
+`$$...$$`. For example, [RaTeX](https://github.com/erweixin/RaTeX) converts the formula in
+`Energy["$$E = mc^2$$"]` to vector paths.
 
-核心库自身不引入任何平台 WebView 或第三方 SVG 渲染库。当输入属于暂未支持 DrawList v1 的图表族（或显式启用了手绘风/富 HTML 标签）时，默认走 `errorContent`；宿主也可传入 `unsupportedFallbackContent` 按需获取同一引擎内置的 `renderSvg` 输出自行渲染：
+### 4. Display unsupported diagrams with your SVG renderer
+
+For a mind map, pass a composable that displays SVG markup. The first call to `svgFallback()`
+generates the SVG and caches it for subsequent calls.
 
 ```kotlin
-MermanDiagram(
-    source = "mindmap\n  root((Merman))\n    Compose\n    Rust",
-    modifier = Modifier.fillMaxSize(),
-    unsupportedFallbackContent = { svgFallback, _ ->
-        val svgXml: String = svgFallback()
-        // 交由宿主应用自选的 SVG 组件或平台视图展示 svgXml
-    },
-)
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import io.merman.compose.MermanDiagram
+
+@Composable
+fun MindMap(showSvg: @Composable (String) -> Unit) {
+    MermanDiagram(
+        source = "mindmap\n  root((Merman))\n    Compose\n    Rust",
+        modifier = Modifier.fillMaxSize(),
+        unsupportedFallbackContent = { svgFallback, _ ->
+            showSvg(svgFallback())
+        },
+    )
+}
 ```
 
----
+`unsupportedFallbackContent` runs for render or unsupported errors (codes 6 and 7).
+Without it, these errors go to `errorContent`. Missing diagrams and parse errors (codes 4 and 5)
+always go to `errorContent`.
 
-## 目前限制（Current Limitations）
+### 5. Use the engine directly
 
-1. **其余 14 类图表族暂未支持原生 DrawList v1**
-   - 上游 Merman `v0.12.3` 共支持 34 类图表，除上述已原生支持 DrawList v1 的 **20 类**外，其余 **14 类**（`architecture`、`block`、`cynefin`、`eventModeling`、`info`、`ishikawa`、`mindmap`、`requirement`、`sankey`、`swimlane`、`usecase`、`venn`、`wardley`、`zenuml`）目前仅支持 Parity SVG 输出。
-   - 直接使用 `MermanDiagram` 渲染这 14 类图表会返回准入拒绝错误（`MermanException`），需通过 `unsupportedFallbackContent`（或底层 `Merman.renderSvg` / `MermanEngine.renderSvg`）获取 SVG 字符串由宿主自行兜底。
+For one-off calls, use `Merman`. On JS and WasmJS, call the suspending `Merman.initialize()`
+before accessing the engine. The same code works on all targets.
 
-2. **DrawList v1 采用严格准入策略（Fail-Closed Admission）**
-   - **不支持富 HTML / `<foreignObject>` 标签与内嵌位图/图标字体**：`DrawList v1` 仅面向纯文本矢量排版（支持换行符与 `<br/>`）与 `$$...$$` RaTeX 数学公式。以下情况会被引擎明确拒绝而非静默忽略：
-     - 在源码 frontmatter 或 `rawOptionsJson` 中显式开启 `htmlLabels: true`；
-     - 标签内包含富 HTML 元素（如 `<b>`、`<img>`、自定义 DOM 样式）或被 Mermaid 词法器转义为 HTML 实体的写法（例如在 `flowchart` / `agentflow` 节点或边标签中直接书写 `&` 会产生 `&amp;` 源投影差异，建议改写为 `+` / `and`）；
-     - 在 `treeView-beta` 中显式开启 `showIcons: true`（`MermanDiagramConfig.Default` 已默认设为 `false`）。
-   - **仅支持 `classic` 经典几何外观**：不支持 `look: handDrawn`（Rough.js 手绘风）与 `look: neo`（依赖 CSS 滤镜/材质的新版外观）。若源码头部显式指定这两种外观，将触发准入拒绝（可通过 `unsupportedFallbackContent` 回退至 `renderSvg`）。
-   - **流程图连线曲线（`curve`）受所选布局引擎约束**：
-     - 默认 **`dagre` 布局**在 DrawList v1 下仅准入 `flowchart.curve: "linear"`（直线折线，`MermanDiagramConfig.Default` 已自动配置）；若在 `dagre` 下强制指定 `curve: basis` 等样条曲线会被拒绝。
-     - **`elk` 布局**在 DrawList v1 下仅准入直线正交路由且需关闭跳线弧（`elk.lineHops: false`，默认已配置），不支持 `interpolate rounded` 圆角弯折。
-     - 如需平滑曲线（`basis`）、圆角折线（`rounded`）或跨边框镂空连线，请将配置切换为 **`MermanLayout.Shoal`**（或在源码 frontmatter 中指定 `layout: shoal`）。
+```kotlin
+import io.merman.Merman
+import io.merman.compose.MermanDiagramConfig
+import io.merman.drawlist.MermanDrawList
 
-3. **聚焦图形渲染的能力裁剪**
-   - 为减小移动端与桌面端原生产物体积，本库按渲染闭环裁剪了编译特性（Web 端对应轻量包 `@mermanjs/web-render`），**不包含**：
-     - 编辑器静态诊断、Linter 与自动修复（`analysis` / `fixes`）；
-     - 终端字符画输出（`ascii`）；
-     - Rust 侧 `resvg` 位图/文档导出（`png` / `jpeg` / `pdf`）。
+suspend fun loadDiagram(source: String): MermanDrawList {
+    Merman.initialize()
+    val options = MermanDiagramConfig.Default.toDrawListOptionsJson(source)
+    return MermanDrawList.decode(Merman.drawListJson(source, options))
+}
+```
 
-4. **平台目标架构与开源许可说明**
-   - **iOS 架构范围**：当前构建与发布 `iosArm64`（真机）和 `iosSimulatorArm64`（Apple Silicon 模拟器），不包含旧款 Intel Mac 模拟器的 `iosX64` target。
-   - **许可证提示**：本仓库代码以 `MIT OR Apache-2.0` 双许可证开源；由于默认原生编译配置与上游 `@mermanjs/web-render` 均内置了 `layout-elk` 布局引擎，分发包含 ELK 的二进制产物时请留意其上游依赖所适用的 `EPL-2.0` 许可证声明义务。
+Pass the result to `MermanDrawListCanvas` to paint it more than once. For SVG markup, call
+`Merman.renderSvg(source)` directly. For repeated operations with Compose text measurement,
+create a [MermanEngine](library/src/commonMain/kotlin/io/merman/MermanEngine.kt) with
+`MermanEngineServices(textMeasurer = rememberMermanTextMeasurer())` and close it with `use`.
 
----
+The [engine API](library/src/commonMain/kotlin/io/merman/Merman.kt) also exposes parsing, layout,
+edge geometry, SVG plans, theme presets and runtime capabilities. Use `MermanResourceOptions`
+for work limits and `MermanOperationControl` for cancellation and timeouts. On Web, the control
+is checked before synchronous execution begins.
 
-## 本地源码构建与测试
+## 🧩 Diagram Support
 
-### 1. 初始化上游子模块与构建原生产物
+DrawList v1 supports the following **20 families**. The table lists Mermaid source keywords.
+Each family has its own [supported syntax and styles](https://github.com/Latias94/merman/blob/v0.12.3/docs/rendering/DRAW_LIST.md).
 
-首次克隆后需拉取 `external/merman` 子模块（锁定于官方 `v0.12.3` Tag）：
+| Category | Mermaid keywords |
+| --- | --- |
+| Graphs and models | `flowchart` / `graph`, `sequenceDiagram`, `classDiagram`, `stateDiagram` / `stateDiagram-v2`, `erDiagram`, `agentflow-beta` |
+| C4 architecture | `C4Context`, `C4Container`, `C4Component`, `C4Dynamic` and `C4Deployment` form one family |
+| Charts | `pie`, `xychart-beta`, `quadrantChart`, `radar-beta`, `treemap-beta` |
+| Planning and workflows | `gantt`, `timeline`, `kanban`, `journey`, `gitGraph` |
+| Protocols and structure | `packet-beta`, `railroad-beta`, `treeView-beta` |
 
-```shell
+The [Canvas renderer](library/src/commonMain/kotlin/io/merman/compose/MermanDrawListCanvas.kt)
+draws shapes, paths, text and styled text runs. It supports clipping, transforms, group opacity
+and edge cutouts. By default Merman expands arrowheads and relationship markers into paths.
+
+## ⚠️ Current Limitations
+
+**SVG fallback.** The other 14 families in Merman v0.12.3 require an SVG renderer for display.
+Their family IDs are `architecture`, `block`, `cynefin`, `eventmodeling`, `info`, `ishikawa`,
+`mindmap`, `requirement`, `sankey`, `swimlane`, `usecase`, `venn`, `wardley` and `zenuml`.
+
+**Styles and labels.** DrawList rejects inputs it cannot reproduce. The default
+[MermanDiagramConfig](library/src/commonMain/kotlin/io/merman/compose/MermanDiagramConfig.kt)
+uses `look: classic`, `htmlLabels: false` and `treeView.showIcons: false`. With
+`MermanLayout.Auto`, flowcharts use Dagre and `flowchart.curve: linear`. Source frontmatter
+and `rawOptionsJson` (Options JSON v4) can override these defaults.
+
+- Avoid `handDrawn`, `neo`, rich HTML or Markdown labels, embedded images and tree view icons.
+- A literal `&` in a flowchart or agentflow label can trigger a rejection after HTML escaping.
+  Use `and` or `+` where it preserves the meaning.
+- For flowcharts, Dagre requires `linear`. ELK requires `elk.lineHops: false` and routes that
+  draw as straight segments. Choose Shoal for `basis` curves or `rounded` bends. Cytoscape is
+  available for SVG layouts such as architecture diagrams.
+
+**Export formats.** These builds omit editor analysis and fixes, ASCII output and Rust-side
+PNG, JPEG and PDF export. The Desktop preview task saves PNGs from Compose Canvas.
+
+## 🧭 Repository Overview
+
+- [library](library) contains the Kotlin engine API, DrawList model and Compose components.
+- [shared](shared) contains the editor, presets and [pan and zoom gestures](shared/src/commonMain/kotlin/io/merman/ZoomableDiagram.kt) used by [androidApp](androidApp), [iosApp](iosApp), [desktopApp](desktopApp) and [webApp](webApp).
+- [desktop-native](desktop-native) and [build-logic](build-logic) package the JVM runtimes.
+- [external/merman](external/merman) pins the Rust source. The [integration notes](docs/drawlist-v1-integration-design.md) describe the DrawList design in Chinese.
+
+## 🛠️ Local Development
+
+### Prepare the checkout
+
+From the repository root, initialize the pinned submodule. Use JDK 21 as in CI. Native builds
+also need Bash and rustup with Rust `1.100.0`. The scripts install the required Rust targets.
+
+```bash
 git submodule update --init --recursive
 ```
 
-Web 端（JS / WasmJS）由 Gradle 自动从 npm 拉取官方 `@mermanjs/web-render@0.12.3`，无需本地编译 Rust Web 包。Android、iOS 与 Desktop JVM 原生产物可通过以下脚本构建（需安装 Rust `1.100.0`；Android 需安装与上游锁定的 NDK 版本）：
+### Run the sample
 
-```shell
-./prepare-android-rust.sh              # 构建 Android arm64-v8a + x86_64 JNI 动态库
-./prepare-ios-rust.sh                  # 构建 iOS 真机与 Apple Silicon 模拟器静态库 (.a)
-./prepare-jvm-rust.sh                  # 构建当前桌面宿主的动态库 (.dylib / .so / .dll)
-./prepare-jvm-rust.sh --all            # 交叉构建当前宿主支持的全部桌面目标（需 zig + cargo-zigbuild）
+- **JVM Desktop** — Run `./gradlew :desktopApp:run` or use `./gradlew :desktopApp:hotRun --auto`
+  for hot reload. Gradle calls `./prepare-jvm-rust.sh` for the host automatically.
+- **Android** — Install SDK 37, NDK `30.0.16248370` and Python 3. Set `ANDROID_HOME`, run
+  `./prepare-android-rust.sh` to build `libmerman_android_jni.so` for both ABIs, then build
+  the APK with `./gradlew :androidApp:assembleDebug`.
+- **iOS** — On macOS, run `./prepare-ios-rust.sh` to build `libmerman_ffi.a`, then open
+  [iosApp.xcodeproj](iosApp/iosApp.xcodeproj) in Xcode.
+- **Web** — Run `./gradlew :webApp:jsBrowserDevelopmentRun` or
+  `./gradlew :webApp:wasmJsBrowserDevelopmentRun`. Gradle fetches the npm package automatically.
+
+### Run tests and export previews
+
+Run the tasks for the targets you have configured. Browser tests use Chrome. The Android
+device test requires a connected device or emulator.
+
+```bash
+./gradlew :library:jvmTest
+./gradlew :library:testAndroidHostTest
+./gradlew :library:connectedAndroidDeviceTest
+./gradlew :library:iosSimulatorArm64Test
+./gradlew :library:jsBrowserTest :library:wasmJsBrowserTest
+./gradlew :desktopApp:exportV1Previews
 ```
 
-### 2. 运行多端 Demo 与导出预览图
+The exporter writes all 20 PNGs to `desktopApp/build/previews/v1/`. To choose a different
+directory, append `--args="/absolute/path/to/previews"`.
 
-- **Android Demo**：`./gradlew :androidApp:assembleDebug`
-- **Desktop Demo**：`./gradlew :desktopApp:run`（或热重载 `./gradlew :desktopApp:hotRun --auto`）
-- **Web Demo (WasmJS)**：`./gradlew :webApp:wasmJsBrowserDevelopmentRun`
-- **Web Demo (JS)**：`./gradlew :webApp:jsBrowserDevelopmentRun`
-- **iOS Demo**：使用 Xcode 打开 [`iosApp`](./iosApp) 目录运行
-- **批量导出 DrawList v1 全部 20 类图表 PNG 预览**：
-  ```shell
-  ./gradlew :desktopApp:exportV1Previews
-  # 默认输出至 desktopApp/build/previews/v1/（可通过 --args="<输出目录>" 指定路径）
-  ```
+### Publish to Maven Local
 
-### 3. 运行五端自动化测试
+After preparing the Android and iOS libraries on macOS, publish the KMP library and the
+Desktop runtime you need. This example uses Apple Silicon.
 
-```shell
-./gradlew :library:jvmTest \
-          :library:testAndroidHostTest \
-          :library:iosSimulatorArm64Test \
-          :library:jsBrowserTest \
-          :library:wasmJsBrowserTest
+```bash
+./gradlew -PskipSigning :library:publishToMavenLocal :desktop-native:darwin-aarch64:publishToMavenLocal
 ```
+
+To build all Desktop targets supported by the Rust script, run `./prepare-jvm-rust.sh --all`.
+To publish the Desktop runtimes supported by Gradle on this host, run
+`./gradlew -PskipSigning publishSupportedDesktopNativePublicationsToMavenLocal`.
+Cross-compiling for Linux or Windows may require Zig and `cargo-zigbuild`.
+See the [publishing workflow](.github/workflows/publish.yml) for the release builds.
+
+## 🙏 License and Acknowledgements
+
+The [Maven configuration](library/build.gradle.kts) lists MIT and Apache 2.0.
+Thanks to [Merman](https://github.com/Latias94/merman) for diagram parsing and layout,
+[Mermaid](https://github.com/mermaid-js/mermaid) for the diagram syntax and
+[RaTeX](https://github.com/erweixin/RaTeX) for math rendering.
+Merman's [third-party notices](https://github.com/Latias94/merman/blob/v0.12.3/THIRD_PARTY_NOTICES.md)
+cover bundled dependencies, including ELK (EPL-2.0).

@@ -55,9 +55,11 @@ afterEvaluate {
     val nativeFile = rootProject.file("library/native/$nativeTarget/$nativeFileName")
 
     val commonPom = Action<MavenPom> {
+        val repository = providers.gradleProperty("mermanGithubRepository").get()
+        val projectUrl = "https://github.com/$repository"
         name.set("Merman Desktop Native ($nativeTarget)")
         description.set("Compose Multiplatform Mermaid diagram rendering powered by merman ($nativeTarget native library)")
-        url.set("https://github.com/Latias94/merman-cmp")
+        url.set(projectUrl)
         licenses {
             license {
                 name.set("MIT License")
@@ -70,14 +72,14 @@ afterEvaluate {
         }
         developers {
             developer {
-                name.set("Merman Contributors")
-                url.set("https://github.com/Latias94/merman-cmp")
+                name.set("Merman-CMP Contributors")
+                url.set(projectUrl)
             }
         }
         scm {
-            url.set("https://github.com/Latias94/merman-cmp.git")
-            connection.set("scm:git:git://github.com/Latias94/merman-cmp.git")
-            developerConnection.set("scm:git:ssh://git@github.com/Latias94/merman-cmp.git")
+            url.set("$projectUrl.git")
+            connection.set("scm:git:git://github.com/$repository.git")
+            developerConnection.set("scm:git:ssh://git@github.com/$repository.git")
         }
     }
 
