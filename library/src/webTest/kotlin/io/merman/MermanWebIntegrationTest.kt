@@ -13,7 +13,7 @@ class MermanWebIntegrationTest {
     fun webRenderNpmPackageRendersDrawListAndSvgFallback() = runTest {
         Merman.initialize()
         assertEquals(12, Merman.transportApiVersion)
-        assertEquals("0.12.3", Merman.packageVersion)
+        assertEquals("0.13.1", Merman.packageVersion)
 
         val options = MermanDiagramConfig.Default.toDrawListOptionsJson()
         var callbackCount = 0
@@ -33,7 +33,28 @@ class MermanWebIntegrationTest {
         assertEquals("flowchart", drawList.family)
         assertTrue(callbackCount > 0, "Expected Web WASM transport to invoke host text measurer")
 
-        val svg = Merman.renderSvg("mindmap\n  root((Merman))\n    Web\n    Native")
+        val jsonDiagram = MermanDrawList.decode(
+            Merman.drawListJson("json\n{\"target\":\"web\",\"version\":13.1}", options),
+        )
+        assertEquals("json", jsonDiagram.family)
+        assertTrue(jsonDiagram.groups.isNotEmpty())
+
+        val mindmapDrawList = MermanDrawList.decode(
+            Merman.drawListJson("mindmap\n  root((Merman))\n    Web\n    Native", options),
+        )
+        assertEquals("mindmap", mindmapDrawList.family)
+        assertTrue(mindmapDrawList.groups.isNotEmpty())
+
+        val c4BetaDrawList = MermanDrawList.decode(
+            Merman.drawListJson(
+                "c4-beta context\n  person u \"User\"\n  softwareSystem s \"Web\"\n  u --> s : \"Uses\"",
+                options,
+            ),
+        )
+        assertEquals("c4", c4BetaDrawList.family)
+        assertTrue(c4BetaDrawList.groups.isNotEmpty())
+
+        val svg = Merman.renderSvg("---\nconfig:\n  look: handDrawn\n---\nflowchart LR\nA --> B")
         assertContains(svg, "<svg")
     }
 }

@@ -8,8 +8,8 @@ data class MermanShowcasePreset(
 )
 
 /**
- * Complete showcase covering all 20 diagram families supported natively by Merman DrawList v1
- * (`v0.12.3`).
+ * Complete showcase covering all 35 diagram families supported natively by Merman DrawList v1
+ * (`v0.13.1`), plus dedicated presets for new v0.13 syntax (`yaml` and `c4-beta`).
  */
 val MERMAN_V1_SHOWCASE_PRESETS: List<MermanShowcasePreset> = listOf(
     MermanShowcasePreset(
@@ -82,8 +82,8 @@ val MERMAN_V1_SHOWCASE_PRESETS: List<MermanShowcasePreset> = listOf(
                 [*] --> Loading
                 state Admission <<choice>>
                 Loading --> Admission : drawListJson
-                Admission --> Ready : Admitted (20 families)
-                Admission --> Fallback : Unsupported family
+                Admission --> Ready : Admitted (35 families)
+                Admission --> Fallback : Non-compact style
                 state Ready {
                     [*] --> Measure
                     Measure --> PaintCanvas
@@ -124,7 +124,7 @@ val MERMAN_V1_SHOWCASE_PRESETS: List<MermanShowcasePreset> = listOf(
                 t2[SVG2 Arc Bezier fitting]@{ ticket: CMP-102, assigned: Engine, priority: High }
               done[Completed]
                 t3[C ABI v4 bindings]@{ ticket: CMP-101, assigned: Core }
-                t4[20-family gallery]@{ ticket: CMP-103, assigned: UI }
+                t4[35-family gallery]@{ ticket: CMP-105, assigned: UI }
         """.trimIndent(),
     ),
     MermanShowcasePreset(
@@ -167,10 +167,10 @@ val MERMAN_V1_SHOWCASE_PRESETS: List<MermanShowcasePreset> = listOf(
         source = """
             xychart-beta
             title "DrawList Family Coverage Growth"
-            x-axis "Release" ["v0.11", "v0.12.0", "v0.12.1", "v0.12.3"]
-            y-axis "Families" 0 --> 24
-            bar [0, 5, 9, 20]
-            line [0, 5, 9, 20]
+            x-axis "Release" ["v0.11", "v0.12.0", "v0.12.3", "v0.13.1"]
+            y-axis "Families" 0 --> 36
+            bar [0, 5, 20, 35]
+            line [0, 5, 20, 35]
         """.trimIndent(),
     ),
     MermanShowcasePreset(
@@ -179,9 +179,10 @@ val MERMAN_V1_SHOWCASE_PRESETS: List<MermanShowcasePreset> = listOf(
         title = "10. Pie Chart",
         source = """
             pie showData
-                title Merman v0.12.3 Diagram Support
-                "DrawList v1 Native" : 20
-                "SVG Parity Fallback" : 14
+                title Merman v0.13.1 DrawList Coverage
+                "Core & Graph Families" : 11
+                "Charts & Planning" : 10
+                "Structured & v0.13 New" : 14
         """.trimIndent(),
     ),
     MermanShowcasePreset(
@@ -254,11 +255,11 @@ val MERMAN_V1_SHOWCASE_PRESETS: List<MermanShowcasePreset> = listOf(
                 title CMP Integration Roadmap
                 dateFormat YYYY-MM-DD
                 section Native FFI
-                    Submodule v0.12.3 :done, p1, 2026-12-01, 2d
+                    Submodule v0.13.1 :done, p1, 2026-12-01, 2d
                     ABI v4 + Web Render :done, p2, after p1, 2d
                 section Compose UI
                     DrawList Canvas + Arcs :active, p3, after p2, 3d
-                    20-Family Preview :crit, m1, after p3, 1d
+                    35-Family Preview :crit, m1, after p3, 1d
         """.trimIndent(),
     ),
     MermanShowcasePreset(
@@ -272,10 +273,11 @@ val MERMAN_V1_SHOWCASE_PRESETS: List<MermanShowcasePreset> = listOf(
                     SVG Only : Parity DOM output
                              : Private Scene fork
                 section v0.12 Milestone
-                    PaintScene IR : 5 Core families
-                                  : 9 Extended charts
                     v0.12.3 Release : 20 Native families
                                     : Official web-render npm
+                section v0.13 Milestone
+                    v0.13.1 Release : All 35 DrawList families
+                                    : Mermaid 13 + Shoal default
         """.trimIndent(),
     ),
     MermanShowcasePreset(
@@ -287,13 +289,13 @@ val MERMAN_V1_SHOWCASE_PRESETS: List<MermanShowcasePreset> = listOf(
             title: Release Branch Flow
             ---
             gitGraph
-                commit id: "init" tag: "v0.8"
-                branch drawlist-v1
-                checkout drawlist-v1
-                commit id: "abi-v4"
-                commit id: "arc-bezier" type: HIGHLIGHT
+                commit id: "init" tag: "v0.12"
+                branch drawlist-35
+                checkout drawlist-35
+                commit id: "json-yaml"
+                commit id: "shoal-default" type: HIGHLIGHT
                 checkout main
-                merge drawlist-v1 id: "release" tag: "v0.12.3"
+                merge drawlist-35 id: "release" tag: "v0.13.1"
         """.trimIndent(),
     ),
     MermanShowcasePreset(
@@ -322,8 +324,8 @@ val MERMAN_V1_SHOWCASE_PRESETS: List<MermanShowcasePreset> = listOf(
                     Add Maven coordinate: 5: Android, iOS, Web
                     Official web-render npm: 5: Web
                 section Runtime
-                    Native Canvas (20 types): 5: Android, iOS, Desktop
-                    Optional SVG fallback: 4: Host
+                    Native Canvas (35 types): 5: Android, iOS, Desktop
+                    Optional SVG fallback: 5: Host
         """.trimIndent(),
     ),
     MermanShowcasePreset(
@@ -338,10 +340,277 @@ val MERMAN_V1_SHOWCASE_PRESETS: List<MermanShowcasePreset> = listOf(
                     System(canvas, "MermanDrawListCanvas", "Compose 2D vector & text painter")
                     SystemDb(rust, "Merman Rust Core", "JNI / C ABI v4 / WASM v12")
                 }
-                System_Ext(hostSvg, "Optional Host SVG View", "Fallback for non-v1 families")
+                System_Ext(hostSvg, "Optional Host SVG View", "Fallback for handDrawn or rich HTML")
                 Rel(dev, canvas, "Mermaid source")
                 BiRel(canvas, rust, "DrawList v1")
                 Rel(rust, hostSvg, "renderSvg()")
+        """.trimIndent(),
+    ),
+    MermanShowcasePreset(
+        id = "architecture",
+        family = "architecture",
+        title = "21. Architecture (v0.13)",
+        source = """
+            architecture-beta
+                service ui(server)[Compose Canvas]
+                service core(server)[Merman Rust]
+                service cache(database)[Layout Cache]
+                ui:R --> L:core
+                core:R --> L:cache
+        """.trimIndent(),
+    ),
+    MermanShowcasePreset(
+        id = "block",
+        family = "block",
+        title = "22. Block Diagram (v0.13)",
+        source = """
+            block-beta
+                columns 3
+                Parser["Mermaid 13 Parser"] Layout["Shoal / Legacy Layout"] Scene["PaintScene IR"]
+                space DrawList["DrawList v1 JSON"] Canvas["Compose Canvas"]
+                Parser --> Layout
+                Layout --> Scene
+                Scene --> DrawList
+                DrawList --> Canvas
+        """.trimIndent(),
+    ),
+    MermanShowcasePreset(
+        id = "mindmap",
+        family = "mindmap",
+        title = "23. Mindmap (v0.13)",
+        source = """
+            mindmap
+              root((Merman 0.13.1))
+                DrawList v1
+                  All 35 Families
+                  Zero WebView
+                Layout Engines
+                  Shoal Default
+                  Tidy-Tree Mindmap
+                  Dagre and ELK
+                Targets
+                  Android and iOS
+                  JVM and Web
+        """.trimIndent(),
+    ),
+    MermanShowcasePreset(
+        id = "swimlane",
+        family = "swimlane",
+        title = "24. Swimlane (v0.13)",
+        source = """
+            swimlane-beta LR
+                subgraph Host["Compose Host"]
+                    Req["Pass Mermaid source"]
+                    Paint["Paint DrawList Canvas"]
+                end
+                subgraph Engine["Merman Core"]
+                    Measure["Host TextMeasurer"]
+                    Emit["Emit DrawList v1"]
+                end
+                Req --> Measure
+                Measure --> Emit
+                Emit --> Paint
+        """.trimIndent(),
+    ),
+    MermanShowcasePreset(
+        id = "requirement",
+        family = "requirement",
+        title = "25. Requirement (v0.13)",
+        source = """
+            requirementDiagram
+                requirement drawlist_coverage {
+                    id: 13
+                    text: Render all 35 families natively via DrawList v1
+                    risk: low
+                    verifymethod: test
+                }
+                element canvas_renderer {
+                    type: component
+                    docref: MermanDrawListCanvas
+                }
+                canvas_renderer - satisfies -> drawlist_coverage
+        """.trimIndent(),
+    ),
+    MermanShowcasePreset(
+        id = "usecase",
+        family = "usecase",
+        title = "26. Use Case (v0.13)",
+        source = """
+            usecase-beta
+                actor Dev("Developer")
+                actor User("End User")
+                UC1("Render DrawList Canvas")
+                UC2("Switch Layout and Theme")
+                UC3("Inspect Click Events")
+                Dev --> UC1
+                Dev --> UC2
+                User --> UC3
+        """.trimIndent(),
+    ),
+    MermanShowcasePreset(
+        id = "json",
+        family = "json",
+        title = "27. JSON Tree (v0.13 New)",
+        source = """
+            json
+            {
+              "library": "merman-cmp",
+              "version": "0.13.1",
+              "drawListSchema": 1,
+              "families": 35,
+              "accent": "#2563eb",
+              "targets": ["Android", "iOS", "JVM", "JS", "WasmJS"]
+            }
+        """.trimIndent(),
+    ),
+    MermanShowcasePreset(
+        id = "info",
+        family = "info",
+        title = "28. Info Banner (v0.13)",
+        source = """
+            info
+        """.trimIndent(),
+    ),
+    MermanShowcasePreset(
+        id = "cynefin",
+        family = "cynefin",
+        title = "29. Cynefin (v0.13)",
+        source = """
+            cynefin-beta
+                clear
+                    "Standard Flowcharts"
+                complicated
+                    "Multi-Platform ABI"
+                complex
+                    "Mixed-Family Layout"
+                chaotic
+                    "Unparsed User Input"
+                clear --> complicated : "Scale"
+                complex --> complicated : "Stabilize"
+        """.trimIndent(),
+    ),
+    MermanShowcasePreset(
+        id = "eventmodeling",
+        family = "eventmodeling",
+        title = "30. EventModeling (v0.13)",
+        source = """
+            ---
+            config:
+              layout: shoal
+            ---
+            eventmodeling
+                tf 01 ui SourceEditor
+                tf 02 cmd RenderDiagram
+                tf 03 evt DrawListEmitted
+                tf 04 rmo CanvasFrame
+        """.trimIndent(),
+    ),
+    MermanShowcasePreset(
+        id = "ishikawa",
+        family = "ishikawa",
+        title = "31. Ishikawa (v0.13)",
+        source = """
+            ishikawa-beta
+                Fast Native Rendering
+                    Layout
+                        Shoal Default
+                        Host TextMeasurer
+                    Graphics
+                        DrawList v1 JSON
+                        Compose Canvas
+                    Packaging
+                        JNI and C ABI v4
+                        Web Render WASM
+        """.trimIndent(),
+    ),
+    MermanShowcasePreset(
+        id = "sankey",
+        family = "sankey",
+        title = "32. Sankey (v0.13)",
+        source = """
+            sankey-beta
+            Mermaid Source,Parser,35
+            Parser,Shoal Layout,11
+            Parser,Native Layouts,24
+            Shoal Layout,DrawList v1,11
+            Native Layouts,DrawList v1,24
+            DrawList v1,Compose Canvas,35
+        """.trimIndent(),
+    ),
+    MermanShowcasePreset(
+        id = "wardley",
+        family = "wardley",
+        title = "33. Wardley Map (v0.13)",
+        source = """
+            wardley-beta
+                title Merman-CMP Value Chain
+                anchor Developer [0.95, 0.72]
+                component Compose UI [0.80, 0.78]
+                component DrawList Canvas [0.62, 0.58]
+                component Shoal Layout [0.42, 0.44]
+                component Rust Core [0.22, 0.84]
+                Developer -> Compose UI
+                Compose UI -> DrawList Canvas
+                DrawList Canvas -> Shoal Layout
+                Shoal Layout -> Rust Core
+        """.trimIndent(),
+    ),
+    MermanShowcasePreset(
+        id = "venn",
+        family = "venn",
+        title = "34. Venn Diagram (v0.13)",
+        source = """
+            venn-beta
+                set A["Native (Android/iOS/JVM)"]:24
+                set B["Web (JS/WasmJS)"]:18
+                union A,B["DrawList v1"]:12
+        """.trimIndent(),
+    ),
+    MermanShowcasePreset(
+        id = "zenuml",
+        family = "zenuml",
+        title = "35. ZenUML (v0.13)",
+        source = """
+            zenuml
+                title Merman Engine Call Flow
+                Compose->Merman: drawListJson(source)
+                Merman->TextMeasurer: measure(label)
+                TextMeasurer-->Merman: metrics
+                Merman-->Compose: DrawList v1
+        """.trimIndent(),
+    ),
+    MermanShowcasePreset(
+        id = "yaml",
+        family = "json",
+        title = "36. YAML Tree (v0.13 New)",
+        source = """
+            yaml
+            release:
+              name: merman-cmp
+              version: 0.13.1
+              compatibility: mermaid-13
+              layout:
+                prefer_shoal: true
+                mindmap: tidy-tree
+              drawList:
+                schemaVersion: 1
+                families: 35
+        """.trimIndent(),
+    ),
+    MermanShowcasePreset(
+        id = "c4-beta",
+        family = "c4",
+        title = "37. C4-Beta Syntax (v0.13 New)",
+        source = """
+            c4-beta context
+                title Merman v0.13.1 c4-beta View
+                person dev "CMP Developer" "Authors Mermaid diagrams"
+                group cmp "merman-cmp" {
+                    softwareSystem canvas "DrawList Canvas" "Compose 2D vector painter"
+                    softwareSystem core "Merman v0.13.1" "All 35 DrawList families" :::db
+                }
+                dev --> canvas : "Renders"
+                canvas --> core : "drawListJson"
         """.trimIndent(),
     ),
 )

@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import io.merman.compose.MermanCompatibility
 import io.merman.compose.MermanDiagramConfig
 import io.merman.compose.MermanLayout
 
@@ -43,13 +44,15 @@ fun App() {
         var renderedSource by remember { mutableStateOf(defaultPreset.source) }
         var selectedLayout by remember { mutableStateOf(MermanLayout.Auto) }
         var selectedTheme by remember { mutableStateOf<String?>(null) }
+        var selectedCompatibility by remember { mutableStateOf(MermanCompatibility.Mermaid13) }
         var lastInteraction by remember { mutableStateOf<String?>(null) }
 
-        val config = remember(selectedLayout, selectedTheme) {
+        val config = remember(selectedLayout, selectedTheme, selectedCompatibility) {
             MermanDiagramConfig(
                 theme = selectedTheme,
                 layout = selectedLayout,
                 background = "#ffffff",
+                compatibility = selectedCompatibility,
             )
         }
 
@@ -67,7 +70,7 @@ fun App() {
                 Header()
 
                 Text(
-                    text = "DrawList v1 支持的 20 类图表族预设",
+                    text = "DrawList v1 全部 35 类图表族预设（含 v0.13.1 新增语法示例）",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -98,7 +101,8 @@ fun App() {
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     listOf(
-                        MermanLayout.Auto to "默认 (Dagre)",
+                        MermanLayout.Auto to "自动 (Shoal 优先)",
+                        MermanLayout.Dagre to "Dagre",
                         MermanLayout.Shoal to "Shoal",
                         MermanLayout.Elk to "ELK",
                     ).forEach { (layout, label) ->
@@ -106,6 +110,16 @@ fun App() {
                             selected = selectedLayout == layout,
                             onClick = { selectedLayout = layout },
                             label = { Text("布局: $label") },
+                        )
+                    }
+                    listOf(
+                        MermanCompatibility.Mermaid13 to "Mermaid 13",
+                        MermanCompatibility.Mermaid12 to "Mermaid 12",
+                    ).forEach { (compat, label) ->
+                        FilterChip(
+                            selected = selectedCompatibility == compat,
+                            onClick = { selectedCompatibility = compat },
+                            label = { Text("语义: $label") },
                         )
                     }
                     listOf(
@@ -183,7 +197,7 @@ fun App() {
 private fun Header() {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            text = "Merman v0.12.3 · Compose Multiplatform",
+            text = "Merman v0.13.1 · Compose Multiplatform",
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
         )
@@ -193,7 +207,7 @@ private fun Header() {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            InfoPill("DrawList v1 · 20 Families")
+            InfoPill("DrawList v1 · 35 Families")
             InfoPill("Compose Canvas + RaTeX")
             InfoPill("Zero WebView")
         }

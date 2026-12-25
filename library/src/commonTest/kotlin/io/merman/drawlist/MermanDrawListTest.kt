@@ -1,6 +1,7 @@
 package io.merman.drawlist
 
 import androidx.compose.ui.geometry.Offset
+import io.merman.compose.MermanCompatibility
 import io.merman.compose.MermanDiagramConfig
 import io.merman.compose.MermanLayout
 import io.merman.compose.composeMatrix
@@ -272,21 +273,34 @@ class MermanDrawListTest {
     }
 
     @Test
-    fun diagramConfigKeepsDagreByDefaultAndSupportsFallbackSanitization() {
+    fun diagramConfigUsesMixedFamilyDefaultsAndSupportsV013Options() {
         val defaultJson = MermanDiagramConfig.Default.toDrawListOptionsJson("flowchart LR\nA --> B")!!
         assertContains(defaultJson, "\"version\":4")
         assertContains(defaultJson, "\"expand_markers\":true")
         assertContains(defaultJson, "\"curve\":\"linear\"")
+        assertContains(defaultJson, "\"usecase\":")
+        assertContains(defaultJson, "\"venn\":")
+        assertContains(defaultJson, "\"sankey\":")
         assertFalse(defaultJson.contains("\"backend\""))
+        assertFalse(defaultJson.contains("\"layout\":\"dagre\""))
 
-        val elkConfig = MermanDiagramConfig(layout = MermanLayout.Elk, theme = "prism")
+        val elkConfig = MermanDiagramConfig(
+            layout = MermanLayout.Elk,
+            theme = "prism",
+            preferShoal = false,
+            compatibility = MermanCompatibility.Mermaid12,
+        )
         val elkDrawJson = elkConfig.toDrawListOptionsJson("flowchart LR\nA --> B")!!
+        assertContains(elkDrawJson, "\"compatibility\":\"mermaid-12\"")
         assertContains(elkDrawJson, "\"backend\":\"elk\"")
+        assertContains(elkDrawJson, "\"prefer_shoal\":false")
         assertContains(elkDrawJson, "\"lineHops\":false")
         assertContains(elkDrawJson, "\"theme\":\"prism\"")
 
         val fallbackJson = elkConfig.toSvgFallbackOptionsJson()!!
+        assertContains(fallbackJson, "\"compatibility\":\"mermaid-12\"")
         assertContains(fallbackJson, "\"backend\":\"elk\"")
+        assertContains(fallbackJson, "\"prefer_shoal\":false")
         assertFalse(fallbackJson.contains("draw_list"))
     }
 }

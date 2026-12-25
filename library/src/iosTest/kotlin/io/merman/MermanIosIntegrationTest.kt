@@ -60,6 +60,30 @@ class MermanIosIntegrationTest {
         val catalog = Merman.runtimeCatalogJson()
         assertTrue(catalog.contains("\"draw-list\""))
         assertTrue(catalog.contains("\"layout-shoal\""))
+        assertTrue(catalog.contains("\"parity-svg\""))
+        assertTrue(catalog.contains("\"rough-svg\""))
         assertTrue(catalog.contains("\"svg\""))
+
+        val options = MermanDiagramConfig.Default.toDrawListOptionsJson()
+        val jsonDrawList = MermanDrawList.decode(
+            Merman.drawListJson("json\n{\"platform\":\"iOS\",\"families\":35}", options),
+        )
+        assertEquals("json", jsonDrawList.family)
+        assertTrue(jsonDrawList.groups.isNotEmpty())
+
+        val mindmapDrawList = MermanDrawList.decode(
+            Merman.drawListJson("mindmap\n  root((iOS))\n    DrawList\n    Shoal", options),
+        )
+        assertEquals("mindmap", mindmapDrawList.family)
+        assertTrue(mindmapDrawList.groups.isNotEmpty())
+
+        val c4BetaDrawList = MermanDrawList.decode(
+            Merman.drawListJson(
+                "c4-beta context\n  person u \"User\"\n  softwareSystem s \"iOS App\"\n  u --> s : \"Uses\"",
+                options,
+            ),
+        )
+        assertEquals("c4", c4BetaDrawList.family)
+        assertTrue(c4BetaDrawList.groups.isNotEmpty())
     }
 }

@@ -51,6 +51,8 @@ class MermanJvmIntegrationTest {
         val catalog = Merman.runtimeCatalogJson()
         assertContains(catalog, "\"draw-list\"")
         assertContains(catalog, "\"layout-shoal\"")
+        assertContains(catalog, "\"parity-svg\"")
+        assertContains(catalog, "\"rough-svg\"")
         assertContains(catalog, "\"svg\"")
         assertFalse(catalog.contains("\"ascii\""))
         assertFalse(catalog.contains("\"analysis\""))
@@ -138,7 +140,7 @@ class MermanJvmIntegrationTest {
     }
 
     @Test
-    fun allTwentyDrawListV1FamiliesDecodeAndRenderCleanly() {
+    fun allThirtyFiveDrawListV1FamiliesDecodeAndRenderCleanly() {
         val families = listOf(
             "flowchart" to "flowchart LR\n  A[Start] --> B{Check} --> C[Done]",
             "sequence" to "sequenceDiagram\n  Alice->>Bob: Hello\n  Bob-->>Alice: Ready",
@@ -149,7 +151,7 @@ class MermanJvmIntegrationTest {
             "packet" to "packet-beta\n  title Header\n  0-15: \"Source\"\n  16-31: \"Dest\"",
             "quadrantChart" to "quadrantChart\n  title Matrix\n  x-axis Low --> High\n  y-axis Low --> High\n  A: [0.7, 0.8]",
             "xychart" to "xychart-beta\n  title \"Sales\"\n  x-axis [Q1, Q2]\n  y-axis 0 --> 10\n  bar [4, 9]",
-            "pie" to "pie showData\n  title Slices\n  \"Native\" : 20\n  \"SVG\" : 14",
+            "pie" to "pie showData\n  title Slices\n  \"Native\" : 35\n  \"Fallback\" : 0",
             "radar" to "radar-beta\n  title Metrics\n  axis a, b, c\n  curve c1{80, 70, 90}",
             "railroad" to "railroad-beta\n  Rule = sequence(terminal(\"a\"), nonterminal(\"B\")) ;",
             "treeView" to "treeView-beta\n  root/\n    src/\n      Main.kt",
@@ -160,9 +162,24 @@ class MermanJvmIntegrationTest {
             "agentflow" to "agentflow-beta LR\n  flow F[Agent]\n    A[Ask]@{shape: input}\n    B[Run]@{shape: tool}\n    A --> B\n  end",
             "journey" to "journey\n  title Flow\n  section Step\n    Try CMP: 5: Dev",
             "c4" to "C4Context\n  Person(u, \"User\")\n  System(s, \"Merman\")\n  Rel(u, s, \"Renders\")",
+            "architecture" to "architecture-beta\n  service api(server)[API]\n  service db(database)[DB]\n  api:R --> L:db",
+            "block" to "block-beta\n  columns 2\n  A[\"App\"] B[\"DB\"]\n  A --> B",
+            "cynefin" to "cynefin-beta\n  clear\n    \"Runbook\"\n  complex\n    \"Retrospective\"\n  clear --> complex : \"Probe\"",
+            "eventmodeling" to "eventmodeling\n  tf 01 ui CartScreen\n  tf 02 cmd AddItem\n  tf 03 evt ItemAdded",
+            "info" to "info",
+            "ishikawa" to "ishikawa-beta\n  Problem\n    Cause A",
+            "json" to "json\n{\"name\":\"merman\",\"version\":13.1}",
+            "mindmap" to "mindmap\n  root((Plan))\n    Research\n    Delivery",
+            "requirement" to "requirementDiagram\n  requirement Approval {\n    id: 1\n    text: Obtain approval\n    risk: high\n  }",
+            "sankey" to "sankey-beta\nSource,Target,5",
+            "swimlane" to "swimlane-beta LR\n  subgraph Customer\n    Request[Request]\n  end\n  subgraph Support\n    Answer[Answer]\n  end\n  Request --> Answer",
+            "usecase" to "usecase-beta\n  actor User\n  A[Sign in]\n  User --> A",
+            "venn" to "venn-beta\n  set A[\"Alpha\"]:20\n  set B[\"Beta\"]:12\n  union A,B[\"AB\"]:3",
+            "wardley" to "wardley-beta\n  anchor User [0.95, 0.90]\n  component App [0.75, 0.85]\n  User -> App",
+            "zenuml" to "zenuml\n  Alice->Bob: Hello\n  Bob-->Alice: Reply",
         )
 
-        assertEquals(20, families.size)
+        assertEquals(35, families.size)
         for ((expectedFamily, source) in families) {
             val options = MermanDiagramConfig.Default.toDrawListOptionsJson(source)
             val drawList = MermanDrawList.decode(Merman.drawListJson(source, options))
