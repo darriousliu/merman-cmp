@@ -17,7 +17,7 @@ PROJECT_ROOT="$(cd "$(dirname "$0")" && pwd)"
 MERMAN_ROOT="$PROJECT_ROOT/external/merman"
 NATIVE_DIR="$PROJECT_ROOT/library/native"
 CARGO_PROFILE="native-distribution"
-CARGO_FEATURES="all-diagrams,draw-list,layout-cytoscape,layout-dagre,layout-elk,layout-shoal,math,svg"
+CARGO_FEATURES="all-diagrams,draw-list,layout-cytoscape,layout-dagre,layout-elk,layout-shoal,math,parity-svg,rough-svg,svg"
 LIBRARY_STEM="merman_ffi"
 
 if [[ ! -f "$MERMAN_ROOT/Cargo.toml" ]]; then

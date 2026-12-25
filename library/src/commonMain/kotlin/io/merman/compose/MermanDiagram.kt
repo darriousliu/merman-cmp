@@ -34,8 +34,8 @@ import kotlinx.coroutines.withContext
  * Android, iOS, Desktop JVM, Kotlin/JS, and Kotlin/WasmJS.
  *
  * If [unsupportedFallbackContent] is supplied and a diagram hits a DrawList v1 admission refusal
- * (for example one of the 14 diagram families not yet supported by DrawList v1, or explicit
- * `handDrawn` / rich HTML labels), the host can lazily obtain the engine's built-in `renderSvg`
+ * (for example explicit `handDrawn` / `neo` looks, rich HTML or Markdown labels, or explicit
+ * `sankey.linkColor: gradient`), the host can lazily obtain the engine's built-in `renderSvg`
  * output via `svgFallback()` and display it with a host-chosen renderer.
  */
 @Composable
