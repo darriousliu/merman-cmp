@@ -88,12 +88,12 @@ jobs:
       - name: Prepare macOS Rust artifacts
         run: bash prepare-jvm-rust.sh darwin-aarch64
 
-      - name: Verify @mermanjs/web-render@0.12.3 is published
+      - name: Verify @mermanjs/web-render@0.13.1 is published
         shell: bash
         run: |
           set -euo pipefail
-          PUBLISHED_VERSION="$(npm view "@mermanjs/web-render@0.12.3" version)"
-          test "$PUBLISHED_VERSION" = "0.12.3"
+          PUBLISHED_VERSION="$(npm view "@mermanjs/web-render@0.13.1" version)"
+          test "$PUBLISHED_VERSION" = "0.13.1"
 
       - name: Publish library to Maven Central
         run: ./gradlew :library:publishAllPublicationsToMavenCentralRepository --stacktrace

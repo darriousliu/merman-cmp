@@ -3,15 +3,15 @@
 [English](README.md) | 简体中文
 
 [![Kotlin Multiplatform](https://img.shields.io/badge/Kotlin-Multiplatform-blue.svg?logo=kotlin)](https://www.jetbrains.com/kotlin-multiplatform/)
-[![Merman](https://img.shields.io/badge/Merman-0.12.3-375a7f.svg)](https://github.com/Latias94/merman/releases/tag/v0.12.3)
+[![Merman](https://img.shields.io/badge/Merman-0.13.1-375a7f.svg)](https://github.com/Latias94/merman/releases/tag/v0.13.1)
 [![许可证](https://img.shields.io/badge/License-MIT%20OR%20Apache--2.0-orange.svg)](library/build.gradle.kts)
 
 **Merman-CMP** 是一个用于 Compose Multiplatform 的 Mermaid 图表渲染库。在 `commonMain` 中把 Mermaid 源码传给
 `MermanDiagram`，就能在 Android、iOS、JVM 桌面端、JS 和 WasmJS 上使用同一个图表组件。
 
 Rust 引擎 [Merman](https://github.com/Latias94/merman) 在布局时调用 Compose 测量文字，再将 DrawList v1
-矢量绘制指令交给 Compose `Canvas`。这条渲染路径支持 **20 类图表**，无需 WebView、SVG 解码器或 Material 3。
-**另外 14 类图表**可由引擎生成 SVG，交给应用自行展示。
+矢量绘制指令交给 Compose `Canvas`。这条渲染路径已原生覆盖全部 **35 类图表**，无需 WebView、SVG 解码器或 Material 3。
+遇到 `handDrawn`、富 HTML 标签或渐变 Sankey 等非紧凑样式时，可由引擎生成 Parity SVG 交给应用自行展示。
 
 ## 🌍 支持平台
 
@@ -20,7 +20,7 @@ Rust 引擎 [Merman](https://github.com/Latias94/merman) 在布局时调用 Comp
 | Android | API 23+，支持 `arm64-v8a` 和 `x86_64`。AAR 内含这两种架构的 JNI v2 动态库。 |
 | iOS | 仅支持 `iosArm64` 和 `iosSimulatorArm64`。cinterop KLIB 内含 C ABI v4 静态库。 |
 | JVM 桌面端 | 支持 macOS、Linux 和 Windows，需 Java 17+。通过 JNA 加载[对应平台的运行时](#jvm-桌面端运行时)（C ABI v4）。 |
-| Web | `js(IR)` 和 `wasmJs` 两个浏览器目标共用 `@mermanjs/web-render@0.12.3`（Web API v12）。 |
+| Web | `js(IR)` 和 `wasmJs` 两个浏览器目标共用 `@mermanjs/web-render@0.13.1`（Web API v12）。 |
 
 ## 📷 图表预览
 
@@ -30,15 +30,15 @@ Rust 引擎 [Merman](https://github.com/Latias94/merman) 在布局时调用 Comp
 
 两张图均由[桌面端导出工具](desktopApp/src/main/kotlin/io/merman/ExportV1Previews.kt)生成。
 在[示例应用](shared/src/commonMain/kotlin/io/merman/App.kt)中，你可以编辑
-[20 个预设](shared/src/commonMain/kotlin/io/merman/MermanShowcasePresets.kt)的源码，切换布局和主题，平移、缩放图表并查看点击信息。
+[覆盖全部 35 类图表的 37 个预设](shared/src/commonMain/kotlin/io/merman/MermanShowcasePresets.kt)的源码，切换布局、兼容语义和主题，平移、缩放图表并查看点击信息。
 
 ## 🚀 使用方法
 
 ### 1. 通过 Gradle 版本目录引入 Merman
 
-当前源码构建的 [Merman-CMP 0.12.3](gradle.properties) 在 Android、iOS 和 JVM 桌面端使用上游
-[Merman v0.12.3](https://github.com/Latias94/merman/releases/tag/v0.12.3)，Web 端使用
-`@mermanjs/web-render@0.12.3`。
+当前源码构建的 [Merman-CMP 0.13.1](gradle.properties) 在 Android、iOS 和 JVM 桌面端使用上游
+[Merman v0.13.1](https://github.com/Latias94/merman/releases/tag/v0.13.1)，Web 端使用
+`@mermanjs/web-render@0.13.1`。
 
 在 `settings.gradle.kts` 的依赖仓库中配置 `google()` 和 `mavenCentral()`。
 如需试用当前源码，请先[发布到 Maven Local](#发布到-maven-local)，再将 `mavenLocal()` 放在这两个仓库之前。
@@ -48,7 +48,7 @@ Rust 引擎 [Merman](https://github.com/Latias94/merman) 在布局时调用 Comp
 
 ```toml
 [versions]
-merman = "0.12.3"
+merman = "0.13.1"
 
 [libraries]
 merman = { module = "io.github.darriousliu:merman", version.ref = "merman" }
@@ -151,10 +151,11 @@ fun LinkedDiagram(onLink: (String) -> Unit) {
 在流程图和时序图中，可以用 `$$...$$` 包裹 LaTeX 公式。例如，流程图节点
 `Energy["$$E = mc^2$$"]` 中的公式会由 [RaTeX](https://github.com/erweixin/RaTeX) 转换为矢量路径。
 
-### 4. 用应用内的 SVG 组件展示暂不支持的图表
+### 4. 用应用内的 SVG 组件展示非紧凑样式图表
 
-以思维导图为例，传入一个能渲染 SVG 字符串的 Compose 组件。
-首次调用 `svgFallback()` 时引擎才会生成 SVG 并缓存结果，具体展示方式由应用决定。
+全部 35 类图表均已支持通过 DrawList v1 在 Compose Canvas 直接绘制。当图表显式请求手绘风格（`look: handDrawn`）、
+富 HTML 标签或 `sankey.linkColor: gradient` 等非紧凑特性时，可传入能渲染 SVG 字符串的 Compose 组件。
+首次调用 `svgFallback()` 时引擎才会生成 Parity SVG 并缓存结果，具体展示方式由应用决定。
 
 ```kotlin
 import androidx.compose.foundation.layout.fillMaxSize
@@ -163,9 +164,9 @@ import androidx.compose.ui.Modifier
 import io.merman.compose.MermanDiagram
 
 @Composable
-fun MindMap(showSvg: @Composable (String) -> Unit) {
+fun HandDrawnFlow(showSvg: @Composable (String) -> Unit) {
     MermanDiagram(
-        source = "mindmap\n  root((Merman))\n    Compose\n    Rust",
+        source = "---\nconfig:\n  look: handDrawn\n---\nflowchart LR\n  A[Sketch] --> B[SVG]",
         modifier = Modifier.fillMaxSize(),
         unsupportedFallbackContent = { svgFallback, _ ->
             showSvg(svgFallback())
@@ -205,16 +206,16 @@ Web 端仅在同步执行开始前检查取消和超时状态。
 
 ## 🧩 图表支持范围
 
-DrawList v1 支持以下 **20 类图表**。下表列出 Mermaid 源码中的语法标识，各类图表的具体限制见
-[上游语法与样式支持表](https://github.com/Latias94/merman/blob/v0.12.3/docs/rendering/DRAW_LIST.md)。
+DrawList v1 已原生支持 Merman v0.13.1 的全部 **35 类图表**。下表列出 Mermaid 源码中的语法标识，各类图表的具体限制见
+[上游语法与样式支持表](https://github.com/Latias94/merman/blob/v0.13.1/docs/rendering/DRAW_LIST.md)。
 
 | 类别 | Mermaid 语法标识 |
 | --- | --- |
-| 流程与建模 | `flowchart` / `graph`、`sequenceDiagram`、`classDiagram`、`stateDiagram` / `stateDiagram-v2`、`erDiagram`、`agentflow-beta` |
-| C4 架构 | `C4Context`、`C4Container`、`C4Component`、`C4Dynamic`、`C4Deployment` 合计为一类 |
-| 数据图表 | `pie`、`xychart-beta`、`quadrantChart`、`radar-beta`、`treemap-beta` |
-| 计划与协作 | `gantt`、`timeline`、`kanban`、`journey`、`gitGraph` |
-| 协议与结构 | `packet-beta`、`railroad-beta`、`treeView-beta` |
+| 流程与建模 | `flowchart` / `graph`、`sequenceDiagram`、`classDiagram`、`stateDiagram` / `stateDiagram-v2`、`erDiagram`、`agentflow-beta`、`swimlane-beta`、`block-beta`、`requirementDiagram`、`usecase-beta`、`zenuml` |
+| 架构与 C4 | `architecture-beta`、`c4-beta` 及 `C4Context` / `C4Container` / `C4Component` / `C4Dynamic` / `C4Deployment` |
+| 数据图表 | `pie`、`xychart-beta`、`quadrantChart`、`radar-beta`、`treemap-beta`、`sankey-beta`、`venn-beta` |
+| 计划与映射 | `gantt`、`timeline`、`kanban`、`journey`、`gitGraph`、`mindmap`、`eventmodeling`、`cynefin-beta`、`ishikawa-beta`、`wardley-beta` |
+| 协议、数据与信息 | `packet-beta`、`railroad-beta`、`treeView-beta`、`json` / `json-beta` / `yaml` / `yaml-beta`、`info` |
 
 [Canvas 渲染器](library/src/commonMain/kotlin/io/merman/compose/MermanDrawListCanvas.kt)
 可绘制几何形状、路径、文字和分段样式文本，支持裁剪、变换、分组透明度和连线镂空。
@@ -222,20 +223,23 @@ DrawList v1 支持以下 **20 类图表**。下表列出 Mermaid 源码中的语
 
 ## ⚠️ 目前限制
 
-**SVG 回退。** Merman v0.12.3 的另外 14 类图表需要 SVG 渲染器才能展示。
-对应的图表族 ID 为 `architecture`、`block`、`cynefin`、`eventmodeling`、`info`、`ishikawa`、
-`mindmap`、`requirement`、`sankey`、`swimlane`、`usecase`、`venn`、`wardley` 和 `zenuml`。
-
-**样式与标签。** 遇到无法还原的效果，DrawList 会返回错误。
+**样式、标签与 SVG 回退。** 遇到无法在 Canvas 上原生还原的效果，DrawList 会返回错误。
 [MermanDiagramConfig](library/src/commonMain/kotlin/io/merman/compose/MermanDiagramConfig.kt)
-默认设置 `look: classic`、`htmlLabels: false` 和 `treeView.showIcons: false`。
-在 `MermanLayout.Auto` 下，流程图默认使用 Dagre 布局和 `flowchart.curve: linear` 折线。
+默认设置 `look: classic`、`htmlLabels: false`、`treeView.showIcons: false`、`elk.lineHops: false`、
+`flowchart.curve: linear`，以及 `agentflow` / `usecase` / `venn` 的经典外观，同时省略根级 `site_config.layout`
+以适配 Mermaid 13 多图表族混合渲染。在 `MermanLayout.Auto` 下，11 类图结构图表默认优先使用 Shoal，
+`mindmap` 默认使用 `tidy-tree`，其余图表保持各自原生布局。可通过 `preferShoal = false` 或
+`compatibility = MermanCompatibility.Mermaid12` 关闭隐式 Shoal 或回放 Mermaid 12.4.1 语义。
 源码开头的 YAML 配置和 `rawOptionsJson`（Options JSON v4）可以覆盖这些默认值。
 
-- 请避免使用 `handDrawn`、`neo`、富 HTML 或 Markdown 标签、内嵌图片以及目录树图标。
+- DrawList 模式下请避免使用 `handDrawn`、`neo`、富 HTML 或 Markdown 标签、内嵌图片、目录树图标以及显式
+  `sankey.linkColor: gradient`；如需渲染这些效果，请传入 `unsupportedFallbackContent` 走 Parity SVG
+  回退（五端均已内置 `parity-svg` 与 `rough-svg`）。
+- 在 Mermaid 13 语义下，向不支持对应布局引擎的图表显式指定根级布局（例如对 `pie` 指定 `MermanLayout.Shoal`
+  或对 `mindmap` 指定 `MermanLayout.Dagre`）会直接返回结构化错误 `merman.render.unsupported_layout_backend`，不再静默回退。
 - 流程图或 Agentflow 标签中的 `&` 经 HTML 转义后可能导致渲染失败。如不改变原意，可换用“和”或 `+`。
 - 流程图使用 Dagre 时，连线须为 `linear`。ELK 要求 `elk.lineHops: false`，且路由结果须能用直线段绘制。
-  如需 `basis` 曲线或 `rounded` 圆角，请选择 Shoal。Cytoscape 可用于架构图等图表的 SVG 布局。
+  Shoal 支持 `linear`、`basis` 曲线与 `rounded` 圆角，且可作为 `eventmodeling` 和 `mindmap` 的可选布局。Cytoscape 可用于受支持的 SVG 布局。
 
 **导出格式。** 当前构建未包含编辑器分析与自动修复、ASCII 输出及 Rust 端的 PNG、JPEG 和 PDF 导出。
 桌面端预览任务通过 Compose Canvas 生成 PNG。
@@ -283,7 +287,7 @@ git submodule update --init --recursive
 ./gradlew :desktopApp:exportV1Previews
 ```
 
-导出任务会将全部 20 张 PNG 写入 `desktopApp/build/previews/v1/`。
+导出任务会将全部 37 张预设 PNG（覆盖全部 35 类图表）写入 `desktopApp/build/previews/v1/`。
 如需自定义目录，在命令末尾加上 `--args="/absolute/path/to/previews"`。
 
 ### 发布到 Maven Local
@@ -307,4 +311,4 @@ git submodule update --init --recursive
 感谢 [Merman](https://github.com/Latias94/merman) 提供图表解析和布局能力，
 [Mermaid](https://github.com/mermaid-js/mermaid) 提供图表语法，
 [RaTeX](https://github.com/erweixin/RaTeX) 提供数学公式渲染能力。
-包括 ELK（EPL-2.0）在内的依赖许可信息见 Merman 的[第三方声明](https://github.com/Latias94/merman/blob/v0.12.3/THIRD_PARTY_NOTICES.md)。
+包括 ELK（EPL-2.0）在内的依赖许可信息见 Merman 的[第三方声明](https://github.com/Latias94/merman/blob/v0.13.1/THIRD_PARTY_NOTICES.md)。

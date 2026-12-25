@@ -7,7 +7,7 @@
   resolved "https://registry.yarnpkg.com/@js-joda/core/-/core-3.2.0.tgz#3e61e21b7b2b8a6be746df1335cf91d70db2a273"
   integrity sha512-PMqgJ0sw5B7FKb2d5bWYIoxjri+QlW/Pys7+Rw82jSH0QN3rB05jZ/VrrsUdh1w4+i2kw9JOejXGq/KhDOX7Kg==
 
-"@mermanjs/web-render@0.12.3":
-  version "0.12.3"
-  resolved "https://registry.yarnpkg.com/@mermanjs/web-render/-/web-render-0.12.3.tgz#b4de69c54d2a1d50ee0345a4fe6fb1898d8cce65"
-  integrity sha512-Phnxh5NJPCQ5aMFIM0MI3Y8TkPzgV1C5rYLIm9vyGQ+k9Rjhh3IwY0dNRYYriPEgrVr+PalRdigwZz1dOO1jjA==
+"@mermanjs/web-render@0.13.1":
+  version "0.13.1"
+  resolved "https://registry.yarnpkg.com/@mermanjs/web-render/-/web-render-0.13.1.tgz#f874b47714446ebf7f3f25cd7fc316bde31e91b3"
+  integrity sha512-7Ue4HSn45eE5efzLT3fxWE/2n9Ih56Hqi5Lbsr+T0TM+SGEDyRt26DOG5IwDUH3SCdHFtZPfkFg7tnJfsLvk4A==

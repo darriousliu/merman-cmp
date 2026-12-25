@@ -18,7 +18,7 @@ version = findProperty("version").toString()
 
 val mermanHeaderDir = rootProject.file("external/merman/crates/merman-ffi/include")
 val iosNativeDir = rootProject.file("native/ios")
-val mermanWebRenderVersion = "0.12.3"
+val mermanWebRenderVersion = "0.13.1"
 
 fun hostDesktopNativeProjectPath(): String {
     val osName = System.getProperty("os.name").lowercase()

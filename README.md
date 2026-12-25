@@ -3,16 +3,17 @@
 English | [简体中文](README.zh-CN.md)
 
 [![Kotlin Multiplatform](https://img.shields.io/badge/Kotlin-Multiplatform-blue.svg?logo=kotlin)](https://www.jetbrains.com/kotlin-multiplatform/)
-[![Merman](https://img.shields.io/badge/Merman-0.12.3-375a7f.svg)](https://github.com/Latias94/merman/releases/tag/v0.12.3)
+[![Merman](https://img.shields.io/badge/Merman-0.13.1-375a7f.svg)](https://github.com/Latias94/merman/releases/tag/v0.13.1)
 [![License](https://img.shields.io/badge/License-MIT%20OR%20Apache--2.0-orange.svg)](library/build.gradle.kts)
 
 **Merman-CMP** renders Mermaid diagrams in Compose Multiplatform. Pass Mermaid source to
 `MermanDiagram` in `commonMain` and use the same component on Android, iOS, JVM Desktop, JS and WasmJS.
 
 The [Merman](https://github.com/Latias94/merman) Rust engine asks Compose to measure labels during
-layout, then sends DrawList v1 vector commands to a Compose `Canvas`. This path supports
-**20 diagram families** without a WebView, SVG decoder or Material 3 dependency.
-For **14 more families**, the engine can generate SVG for your app to display.
+layout, then sends DrawList v1 vector commands to a Compose `Canvas`. This path natively covers
+all **35 diagram families** without a WebView, SVG decoder or Material 3 dependency.
+For non-compact styles (such as explicit `handDrawn` looks, rich HTML labels or gradient Sankey
+links), the engine can generate Parity SVG for your app to display.
 
 ## 🌍 Supported Platforms
 
@@ -21,7 +22,7 @@ For **14 more families**, the engine can generate SVG for your app to display.
 | Android | API 23+ on `arm64-v8a` and `x86_64`. The AAR includes both JNI v2 libraries. |
 | iOS | `iosArm64` and `iosSimulatorArm64` only. The cinterop KLIB embeds the C ABI v4 static library. |
 | JVM Desktop | Java 17+ on macOS, Linux and Windows. JNA loads a [platform-specific runtime](#jvm-desktop-runtimes) (C ABI v4). |
-| Web | The `js(IR)` and `wasmJs` browser targets share `@mermanjs/web-render@0.12.3` (Web API v12). |
+| Web | The `js(IR)` and `wasmJs` browser targets share `@mermanjs/web-render@0.13.1` (Web API v12). |
 
 ## 📷 Diagram Previews
 
@@ -30,17 +31,17 @@ For **14 more families**, the engine can generate SVG for your app to display.
 | ![Compose measures label widths for Merman, which converts a summation to paths](docs/previews/merman-v1-02-sequence.png) | ![Merman supports 20 diagram families on Canvas and 14 more through SVG](docs/previews/merman-v1-10-pie.png) |
 
 Both images come from the [Desktop exporter](desktopApp/src/main/kotlin/io/merman/ExportV1Previews.kt).
-The [sample app](shared/src/commonMain/kotlin/io/merman/App.kt) lets you edit any of the
-[20 presets](shared/src/commonMain/kotlin/io/merman/MermanShowcasePresets.kt), switch layouts
-and themes, pan, zoom and inspect clicks.
+The [sample app](shared/src/commonMain/kotlin/io/merman/App.kt) lets you edit all
+[37 presets across 35 families](shared/src/commonMain/kotlin/io/merman/MermanShowcasePresets.kt), switch layouts,
+compatibility policies and themes, pan, zoom and inspect clicks.
 
 ## 🚀 Usage
 
 ### 1. Add Merman with a Gradle version catalog
 
-This checkout builds [Merman-CMP 0.12.3](gradle.properties) with
-[Merman v0.12.3](https://github.com/Latias94/merman/releases/tag/v0.12.3) on Android, iOS and
-JVM Desktop, and `@mermanjs/web-render@0.12.3` on the web.
+This checkout builds [Merman-CMP 0.13.1](gradle.properties) with
+[Merman v0.13.1](https://github.com/Latias94/merman/releases/tag/v0.13.1) on Android, iOS and
+JVM Desktop, and `@mermanjs/web-render@0.13.1` on the web.
 
 In `settings.gradle.kts`, include `google()` and `mavenCentral()` in your dependency repositories.
 To try this checkout, [publish to Maven Local](#publish-to-maven-local) and add `mavenLocal()`
@@ -52,7 +53,7 @@ for the platforms you ship.
 
 ```toml
 [versions]
-merman = "0.12.3"
+merman = "0.13.1"
 
 [libraries]
 merman = { module = "io.github.darriousliu:merman", version.ref = "merman" }
@@ -156,10 +157,12 @@ handle links and tooltips. For math in flowcharts and sequence diagrams, wrap La
 `$$...$$`. For example, [RaTeX](https://github.com/erweixin/RaTeX) converts the formula in
 `Energy["$$E = mc^2$$"]` to vector paths.
 
-### 4. Display unsupported diagrams with your SVG renderer
+### 4. Display non-compact styles with your SVG renderer
 
-For a mind map, pass a composable that displays SVG markup. The first call to `svgFallback()`
-generates the SVG and caches it for subsequent calls.
+All 35 diagram families render natively on Compose Canvas via DrawList v1. When a diagram requests
+features outside compact admission (for example `look: handDrawn`, rich HTML labels, or explicit
+`sankey.linkColor: gradient`), pass a composable that displays SVG markup. The first call to
+`svgFallback()` generates Parity SVG and caches it for subsequent calls.
 
 ```kotlin
 import androidx.compose.foundation.layout.fillMaxSize
@@ -168,9 +171,9 @@ import androidx.compose.ui.Modifier
 import io.merman.compose.MermanDiagram
 
 @Composable
-fun MindMap(showSvg: @Composable (String) -> Unit) {
+fun HandDrawnFlow(showSvg: @Composable (String) -> Unit) {
     MermanDiagram(
-        source = "mindmap\n  root((Merman))\n    Compose\n    Rust",
+        source = "---\nconfig:\n  look: handDrawn\n---\nflowchart LR\n  A[Sketch] --> B[SVG]",
         modifier = Modifier.fillMaxSize(),
         unsupportedFallbackContent = { svgFallback, _ ->
             showSvg(svgFallback())
@@ -212,16 +215,17 @@ is checked before synchronous execution begins.
 
 ## 🧩 Diagram Support
 
-DrawList v1 supports the following **20 families**. The table lists Mermaid source keywords.
-Each family has its own [supported syntax and styles](https://github.com/Latias94/merman/blob/v0.12.3/docs/rendering/DRAW_LIST.md).
+DrawList v1 natively supports all **35 diagram families** in Merman v0.13.1. The table lists
+Mermaid source keywords. Each family has its own
+[supported syntax and styles](https://github.com/Latias94/merman/blob/v0.13.1/docs/rendering/DRAW_LIST.md).
 
 | Category | Mermaid keywords |
 | --- | --- |
-| Graphs and models | `flowchart` / `graph`, `sequenceDiagram`, `classDiagram`, `stateDiagram` / `stateDiagram-v2`, `erDiagram`, `agentflow-beta` |
-| C4 architecture | `C4Context`, `C4Container`, `C4Component`, `C4Dynamic` and `C4Deployment` form one family |
-| Charts | `pie`, `xychart-beta`, `quadrantChart`, `radar-beta`, `treemap-beta` |
-| Planning and workflows | `gantt`, `timeline`, `kanban`, `journey`, `gitGraph` |
-| Protocols and structure | `packet-beta`, `railroad-beta`, `treeView-beta` |
+| Graphs and models | `flowchart` / `graph`, `sequenceDiagram`, `classDiagram`, `stateDiagram` / `stateDiagram-v2`, `erDiagram`, `agentflow-beta`, `swimlane-beta`, `block-beta`, `requirementDiagram`, `usecase-beta`, `zenuml` |
+| Architecture and C4 | `architecture-beta`, `c4-beta` and `C4Context` / `C4Container` / `C4Component` / `C4Dynamic` / `C4Deployment` |
+| Charts and data | `pie`, `xychart-beta`, `quadrantChart`, `radar-beta`, `treemap-beta`, `sankey-beta`, `venn-beta` |
+| Planning and mapping | `gantt`, `timeline`, `kanban`, `journey`, `gitGraph`, `mindmap`, `eventmodeling`, `cynefin-beta`, `ishikawa-beta`, `wardley-beta` |
+| Protocols, data and info | `packet-beta`, `railroad-beta`, `treeView-beta`, `json` / `json-beta` / `yaml` / `yaml-beta`, `info` |
 
 The [Canvas renderer](library/src/commonMain/kotlin/io/merman/compose/MermanDrawListCanvas.kt)
 draws shapes, paths, text and styled text runs. It supports clipping, transforms, group opacity
@@ -229,22 +233,30 @@ and edge cutouts. By default Merman expands arrowheads and relationship markers 
 
 ## ⚠️ Current Limitations
 
-**SVG fallback.** The other 14 families in Merman v0.12.3 require an SVG renderer for display.
-Their family IDs are `architecture`, `block`, `cynefin`, `eventmodeling`, `info`, `ishikawa`,
-`mindmap`, `requirement`, `sankey`, `swimlane`, `usecase`, `venn`, `wardley` and `zenuml`.
+**Styles, labels and SVG fallback.** DrawList rejects inputs it cannot reproduce natively on Canvas.
+The default [MermanDiagramConfig](library/src/commonMain/kotlin/io/merman/compose/MermanDiagramConfig.kt)
+sets `look: classic`, `htmlLabels: false`, `treeView.showIcons: false`, `elk.lineHops: false`,
+`flowchart.curve: linear`, and classic look defaults for `agentflow`, `usecase`, and `venn`, while
+omitting an explicit root `site_config.layout` so mixed-family documents work under Mermaid 13.
+With `MermanLayout.Auto`, Merman prefers Shoal for the 11 supported graph families (`flowchart`,
+`agentflow`, `swimlane`, `class`, `state`, `er`, `requirement`, `usecase`, `architecture`, `c4`,
+`block`), uses `tidy-tree` for `mindmap`, and keeps each remaining family's native layout. Use
+`preferShoal = false` or `compatibility = MermanCompatibility.Mermaid12` to disable implicit Shoal
+or replay Mermaid 12.4.1 semantics. Source frontmatter and `rawOptionsJson` (Options JSON v4) can
+override these defaults.
 
-**Styles and labels.** DrawList rejects inputs it cannot reproduce. The default
-[MermanDiagramConfig](library/src/commonMain/kotlin/io/merman/compose/MermanDiagramConfig.kt)
-uses `look: classic`, `htmlLabels: false` and `treeView.showIcons: false`. With
-`MermanLayout.Auto`, flowcharts use Dagre and `flowchart.curve: linear`. Source frontmatter
-and `rawOptionsJson` (Options JSON v4) can override these defaults.
-
-- Avoid `handDrawn`, `neo`, rich HTML or Markdown labels, embedded images and tree view icons.
+- Avoid `handDrawn`, `neo`, rich HTML or Markdown labels, embedded images, tree view icons and
+  explicit `sankey.linkColor: gradient` in DrawList mode; pass `unsupportedFallbackContent` to
+  render them with Parity SVG (`parity-svg` and `rough-svg` are compiled on all five platforms).
+- Under Mermaid 13, explicit root `layout` selections (e.g., `MermanLayout.Shoal` on `pie` or
+  `MermanLayout.Dagre` on `mindmap`) fail closed with a structured
+  `merman.render.unsupported_layout_backend` diagnostic instead of silently falling back.
 - A literal `&` in a flowchart or agentflow label can trigger a rejection after HTML escaping.
   Use `and` or `+` where it preserves the meaning.
 - For flowcharts, Dagre requires `linear`. ELK requires `elk.lineHops: false` and routes that
-  draw as straight segments. Choose Shoal for `basis` curves or `rounded` bends. Cytoscape is
-  available for SVG layouts such as architecture diagrams.
+  draw as straight segments. Shoal supports `linear`, `basis` curves and `rounded` bends, and is
+  also available as an opt-in layout for `eventmodeling` and `mindmap`. Cytoscape is available for
+  supported SVG layouts.
 
 **Export formats.** These builds omit editor analysis and fixes, ASCII output and Rust-side
 PNG, JPEG and PDF export. The Desktop preview task saves PNGs from Compose Canvas.
@@ -293,7 +305,7 @@ device test requires a connected device or emulator.
 ./gradlew :desktopApp:exportV1Previews
 ```
 
-The exporter writes all 20 PNGs to `desktopApp/build/previews/v1/`. To choose a different
+The exporter writes all 37 preset PNGs (covering all 35 families) to `desktopApp/build/previews/v1/`. To choose a different
 directory, append `--args="/absolute/path/to/previews"`.
 
 ### Publish to Maven Local
@@ -317,5 +329,5 @@ The [Maven configuration](library/build.gradle.kts) lists MIT and Apache 2.0.
 Thanks to [Merman](https://github.com/Latias94/merman) for diagram parsing and layout,
 [Mermaid](https://github.com/mermaid-js/mermaid) for the diagram syntax and
 [RaTeX](https://github.com/erweixin/RaTeX) for math rendering.
-Merman's [third-party notices](https://github.com/Latias94/merman/blob/v0.12.3/THIRD_PARTY_NOTICES.md)
+Merman's [third-party notices](https://github.com/Latias94/merman/blob/v0.13.1/THIRD_PARTY_NOTICES.md)
 cover bundled dependencies, including ELK (EPL-2.0).
