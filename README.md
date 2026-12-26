@@ -3,14 +3,14 @@
 English | [简体中文](README.zh-CN.md)
 
 [![Kotlin Multiplatform](https://img.shields.io/badge/Kotlin-Multiplatform-blue.svg?logo=kotlin)](https://www.jetbrains.com/kotlin-multiplatform/)
-[![Merman](https://img.shields.io/badge/Merman-0.13.1-375a7f.svg)](https://github.com/Latias94/merman/releases/tag/v0.13.1)
+[![Merman](https://img.shields.io/badge/Merman-0.14.0-375a7f.svg)](https://github.com/Latias94/merman/releases/tag/v0.14.0)
 [![License](https://img.shields.io/badge/License-MIT%20OR%20Apache--2.0-orange.svg)](library/build.gradle.kts)
 
 **Merman-CMP** renders Mermaid diagrams in Compose Multiplatform. Pass Mermaid source to
 `MermanDiagram` in `commonMain` and use the same component on Android, iOS, JVM Desktop, JS and WasmJS.
 
 The [Merman](https://github.com/Latias94/merman) Rust engine asks Compose to measure labels during
-layout, then sends DrawList v1 vector commands to a Compose `Canvas`. This path natively covers
+layout, then streams DrawListBin v1 (`MDLB`) vector commands to a Compose `Canvas`. This path natively covers
 all **35 diagram families** without a WebView, SVG decoder or Material 3 dependency.
 For non-compact styles (such as explicit `handDrawn` looks, rich HTML labels or gradient Sankey
 links), the engine can generate Parity SVG for your app to display.
@@ -22,7 +22,7 @@ links), the engine can generate Parity SVG for your app to display.
 | Android | API 23+ on `arm64-v8a` and `x86_64`. The AAR includes both JNI v2 libraries. |
 | iOS | `iosArm64` and `iosSimulatorArm64` only. The cinterop KLIB embeds the C ABI v4 static library. |
 | JVM Desktop | Java 17+ on macOS, Linux and Windows. JNA loads a [platform-specific runtime](#jvm-desktop-runtimes) (C ABI v4). |
-| Web | The `js(IR)` and `wasmJs` browser targets share `@mermanjs/web-render@0.13.1` (Web API v12). |
+| Web | The `js(IR)` and `wasmJs` browser targets share `@mermanjs/web-render@0.14.0` (Web API v12). |
 
 ## 📷 Diagram Previews
 
@@ -32,16 +32,16 @@ links), the engine can generate Parity SVG for your app to display.
 
 Both images come from the [Desktop exporter](desktopApp/src/main/kotlin/io/merman/ExportV1Previews.kt).
 The [sample app](shared/src/commonMain/kotlin/io/merman/App.kt) lets you edit all
-[37 presets across 35 families](shared/src/commonMain/kotlin/io/merman/MermanShowcasePresets.kt), switch layouts,
+[40 presets across 35 families](shared/src/commonMain/kotlin/io/merman/MermanShowcasePresets.kt), switch layouts,
 compatibility policies and themes, pan, zoom and inspect clicks.
 
 ## 🚀 Usage
 
 ### 1. Add Merman with a Gradle version catalog
 
-This checkout builds [Merman-CMP 0.13.1](gradle.properties) with
-[Merman v0.13.1](https://github.com/Latias94/merman/releases/tag/v0.13.1) on Android, iOS and
-JVM Desktop, and `@mermanjs/web-render@0.13.1` on the web.
+This checkout builds [Merman-CMP 0.14.0](gradle.properties) with
+[Merman v0.14.0](https://github.com/Latias94/merman/releases/tag/v0.14.0) on Android, iOS and
+JVM Desktop, and `@mermanjs/web-render@0.14.0` on the web.
 
 In `settings.gradle.kts`, include `google()` and `mavenCentral()` in your dependency repositories.
 To try this checkout, [publish to Maven Local](#publish-to-maven-local) and add `mavenLocal()`
@@ -53,7 +53,7 @@ for the platforms you ship.
 
 ```toml
 [versions]
-merman = "0.13.1"
+merman = "0.14.0"
 
 [libraries]
 merman = { module = "io.github.darriousliu:merman", version.ref = "merman" }
@@ -199,7 +199,7 @@ import io.merman.drawlist.MermanDrawList
 suspend fun loadDiagram(source: String): MermanDrawList {
     Merman.initialize()
     val options = MermanDiagramConfig.Default.toDrawListOptionsJson(source)
-    return MermanDrawList.decode(Merman.drawListJson(source, options))
+    return MermanDrawList.decodeBinary(Merman.drawListBinary(source, options))
 }
 ```
 
@@ -215,9 +215,9 @@ is checked before synchronous execution begins.
 
 ## 🧩 Diagram Support
 
-DrawList v1 natively supports all **35 diagram families** in Merman v0.13.1. The table lists
+DrawList v1 (JSON and `MDLB` binary) natively supports all **35 diagram families** in Merman v0.14.0. The table lists
 Mermaid source keywords. Each family has its own
-[supported syntax and styles](https://github.com/Latias94/merman/blob/v0.13.1/docs/rendering/DRAW_LIST.md).
+[supported syntax and styles](https://github.com/Latias94/merman/blob/v0.14.0/docs/rendering/DRAW_LIST.md).
 
 | Category | Mermaid keywords |
 | --- | --- |
@@ -254,9 +254,11 @@ override these defaults.
 - A literal `&` in a flowchart or agentflow label can trigger a rejection after HTML escaping.
   Use `and` or `+` where it preserves the meaning.
 - For flowcharts, Dagre requires `linear`. ELK requires `elk.lineHops: false` and routes that
-  draw as straight segments. Shoal supports `linear`, `basis` curves and `rounded` bends, and is
-  also available as an opt-in layout for `eventmodeling` and `mindmap`. Cytoscape is available for
-  supported SVG layouts.
+  draw as straight segments. Shoal natively supports all 12 Mermaid curve styles (`basis`, `linear`,
+  `step`, `stepBefore`, `stepAfter`, `cardinal`, `monotoneX`, `monotoneY`, `bumpX`, `bumpY`,
+  `catmullRom`, `natural`) plus `rounded` bends, and is also available as an opt-in layout for
+  `eventmodeling` (with `fit-width` card-and-rail layout) and `mindmap` (with balanced bilateral
+  tree and `fit-width` vertical outline). Cytoscape is available for supported SVG layouts.
 
 **Export formats.** These builds omit editor analysis and fixes, ASCII output and Rust-side
 PNG, JPEG and PDF export. The Desktop preview task saves PNGs from Compose Canvas.
@@ -305,7 +307,7 @@ device test requires a connected device or emulator.
 ./gradlew :desktopApp:exportV1Previews
 ```
 
-The exporter writes all 37 preset PNGs (covering all 35 families) to `desktopApp/build/previews/v1/`. To choose a different
+The exporter writes all 40 preset PNGs (covering all 35 families) to `desktopApp/build/previews/v1/`. To choose a different
 directory, append `--args="/absolute/path/to/previews"`.
 
 ### Publish to Maven Local
@@ -329,5 +331,5 @@ The [Maven configuration](library/build.gradle.kts) lists MIT and Apache 2.0.
 Thanks to [Merman](https://github.com/Latias94/merman) for diagram parsing and layout,
 [Mermaid](https://github.com/mermaid-js/mermaid) for the diagram syntax and
 [RaTeX](https://github.com/erweixin/RaTeX) for math rendering.
-Merman's [third-party notices](https://github.com/Latias94/merman/blob/v0.13.1/THIRD_PARTY_NOTICES.md)
+Merman's [third-party notices](https://github.com/Latias94/merman/blob/v0.14.0/THIRD_PARTY_NOTICES.md)
 cover bundled dependencies, including ELK (EPL-2.0).
