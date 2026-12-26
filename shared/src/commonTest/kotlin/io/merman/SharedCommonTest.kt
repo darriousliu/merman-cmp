@@ -21,5 +21,8 @@ class SharedCommonTest {
         assertTrue("json" in families)
         assertTrue(ids.contains("yaml"))
         assertTrue(ids.contains("c4-beta"))
+        assertTrue(ids.contains("v014-shoal-curves"))
+        assertTrue(ids.contains("v014-state-pseudostates"))
+        assertTrue(ids.contains("v014-mindmap-bilateral"))
     }
 }

@@ -9,7 +9,8 @@ data class MermanShowcasePreset(
 
 /**
  * Complete showcase covering all 35 diagram families supported natively by Merman DrawList v1
- * (`v0.13.1`), plus dedicated presets for new v0.13 syntax (`yaml` and `c4-beta`).
+ * (`v0.14.0`), plus dedicated presets for v0.13 syntax (`yaml`, `c4-beta`) and v0.14 highlights
+ * (Shoal `step` curves, deferred State pseudostates, and Mindmap bilateral Shoal layout).
  */
 val MERMAN_V1_SHOWCASE_PRESETS: List<MermanShowcasePreset> = listOf(
     MermanShowcasePreset(
@@ -603,14 +604,79 @@ val MERMAN_V1_SHOWCASE_PRESETS: List<MermanShowcasePreset> = listOf(
         title = "37. C4-Beta Syntax (v0.13 New)",
         source = """
             c4-beta context
-                title Merman v0.13.1 c4-beta View
+                title Merman v0.14.0 c4-beta View
                 person dev "CMP Developer" "Authors Mermaid diagrams"
                 group cmp "merman-cmp" {
                     softwareSystem canvas "DrawList Canvas" "Compose 2D vector painter"
-                    softwareSystem core "Merman v0.13.1" "All 35 DrawList families" :::db
+                    softwareSystem core "Merman v0.14.0" "DrawListBin v1 (MDLB) · 35 families" :::db
                 }
                 dev --> canvas : "Renders"
-                canvas --> core : "drawListJson"
+                canvas --> core : "drawListBinary"
+        """.trimIndent(),
+    ),
+    MermanShowcasePreset(
+        id = "v014-shoal-curves",
+        family = "flowchart",
+        title = "38. Shoal Step Curves (v0.14 New)",
+        source = """
+            ---
+            config:
+              look: classic
+              htmlLabels: false
+              flowchart:
+                curve: step
+            ---
+            flowchart LR
+                Source["Mermaid Source"] --> Parse["Parse + Shoal"]
+                Parse --> Bin["DrawListBin v1 (MDLB)"]
+                Parse --> Json["DrawList JSON v1"]
+                Bin --> Canvas["Compose Canvas"]
+                Json --> Canvas
+        """.trimIndent(),
+    ),
+    MermanShowcasePreset(
+        id = "v014-state-pseudostates",
+        family = "state",
+        title = "39. Deferred Pseudostates (v0.14 Fix)",
+        source = """
+            stateDiagram-v2
+                [*] --> Decision
+                Decision --> Split : DrawListBin v1
+                Decision --> Fallback : Parity SVG
+                Split --> Native
+                Split --> Web
+                Native --> Merge
+                Web --> Merge
+                Merge --> [*]
+                state Decision <<choice>>
+                state Split <<fork>>
+                state Merge <<join>>
+        """.trimIndent(),
+    ),
+    MermanShowcasePreset(
+        id = "v014-mindmap-bilateral",
+        family = "mindmap",
+        title = "40. Mindmap Bilateral Shoal (v0.14 New)",
+        source = """
+            ---
+            config:
+              layout: shoal
+              htmlLabels: false
+            ---
+            mindmap
+              root((Merman 0.14.0))
+                DrawListBin v1
+                  MDLB Codec
+                  Zero-JSON Canvas
+                Shoal Polish
+                  12 Mermaid Curves
+                  Bilateral Mindmap
+                Security
+                  Skrifa RaTeX
+                  XML 1.0 Strict
+                Targets
+                  Android and iOS
+                  JVM and Web
         """.trimIndent(),
     ),
 )

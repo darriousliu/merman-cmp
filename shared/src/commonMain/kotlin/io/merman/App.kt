@@ -70,7 +70,7 @@ fun App() {
                 Header()
 
                 Text(
-                    text = "DrawList v1 全部 35 类图表族预设（含 v0.13.1 新增语法示例）",
+                    text = "DrawList v1 / DrawListBin (MDLB) 全部 35 类图表族预设（含 v0.14.0 新增示例）",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -197,17 +197,17 @@ fun App() {
 private fun Header() {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            text = "Merman v0.13.1 · Compose Multiplatform",
+            text = "Merman v0.14.0 · Compose Multiplatform",
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
         )
         Text(
-            text = "DrawList v1 原生矢量渲染，运行于 ${getPlatform().name}",
+            text = "DrawListBin v1 (MDLB) 原生矢量渲染，运行于 ${getPlatform().name}",
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            InfoPill("DrawList v1 · 35 Families")
+            InfoPill("DrawListBin v1 · 35 Families")
             InfoPill("Compose Canvas + RaTeX")
             InfoPill("Zero WebView")
         }

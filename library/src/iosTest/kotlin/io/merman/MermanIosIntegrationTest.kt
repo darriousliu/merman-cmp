@@ -59,26 +59,33 @@ class MermanIosIntegrationTest {
 
         val catalog = Merman.runtimeCatalogJson()
         assertTrue(catalog.contains("\"draw-list\""))
+        assertTrue(catalog.contains("\"draw-list-bin\""))
         assertTrue(catalog.contains("\"layout-shoal\""))
         assertTrue(catalog.contains("\"parity-svg\""))
         assertTrue(catalog.contains("\"rough-svg\""))
         assertTrue(catalog.contains("\"svg\""))
 
         val options = MermanDiagramConfig.Default.toDrawListOptionsJson()
-        val jsonDrawList = MermanDrawList.decode(
-            Merman.drawListJson("json\n{\"platform\":\"iOS\",\"families\":35}", options),
+        val stepSource =
+            "---\nconfig:\n  look: classic\n  htmlLabels: false\n  flowchart:\n    curve: step\n---\nflowchart LR\nA --> B --> C"
+        val stepFromJson = MermanDrawList.decode(Merman.drawListJson(stepSource, options))
+        val stepFromBin = MermanDrawList.decodeBinary(Merman.drawListBinary(stepSource, options))
+        assertEquals(stepFromJson, stepFromBin)
+
+        val jsonDrawList = MermanDrawList.decodeBinary(
+            Merman.drawListBinary("json\n{\"platform\":\"iOS\",\"families\":35}", options),
         )
         assertEquals("json", jsonDrawList.family)
         assertTrue(jsonDrawList.groups.isNotEmpty())
 
-        val mindmapDrawList = MermanDrawList.decode(
-            Merman.drawListJson("mindmap\n  root((iOS))\n    DrawList\n    Shoal", options),
+        val mindmapDrawList = MermanDrawList.decodeBinary(
+            Merman.drawListBinary("mindmap\n  root((iOS))\n    DrawList\n    Shoal", options),
         )
         assertEquals("mindmap", mindmapDrawList.family)
         assertTrue(mindmapDrawList.groups.isNotEmpty())
 
-        val c4BetaDrawList = MermanDrawList.decode(
-            Merman.drawListJson(
+        val c4BetaDrawList = MermanDrawList.decodeBinary(
+            Merman.drawListBinary(
                 "c4-beta context\n  person u \"User\"\n  softwareSystem s \"iOS App\"\n  u --> s : \"Uses\"",
                 options,
             ),

@@ -24,17 +24,18 @@ import org.junit.runner.RunWith
 class MermanAndroidSceneTest {
     @Test
     fun jniDrawListRendersToComposePixels() = runComposeUiTest {
-        val json = Merman.drawListJson(
-            """
+        val source = """
             flowchart LR
                 Source["Mermaid source"] --> Merman{"Merman Rust"}
                 Merman --> Android["Android / JNI"]
                 classDef engine fill:#dbeafe,stroke:#2563eb,color:#1e3a8a,stroke-width:2px
                 class Merman engine
-            """.trimIndent(),
-            MermanDiagramConfig(background = "#ffffff").toDrawListOptionsJson(),
-        )
+        """.trimIndent()
+        val options = MermanDiagramConfig(background = "#ffffff").toDrawListOptionsJson()
+        val json = Merman.drawListJson(source, options)
         val drawList = MermanDrawList.decode(json)
+        val binaryDrawList = MermanDrawList.decodeBinary(Merman.drawListBinary(source, options))
+        assertEquals(drawList, binaryDrawList)
         assertEquals(1, drawList.schemaVersion)
         assertEquals("flowchart", drawList.family)
         assertTrue(

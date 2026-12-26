@@ -39,19 +39,19 @@ fun main(args: Array<String>): Unit = runBlocking {
     for ((idx, preset) in MERMAN_V1_SHOWCASE_PRESETS.withIndex()) {
         val number = (idx + 1).toString().padStart(2, '0')
         val optionsJson = config.toDrawListOptionsJson(preset.source)
-        val drawListJson = try {
+        val drawListBytes = try {
             MermanEngine(
                 optionsJson = optionsJson,
                 services = MermanEngineServices(textMeasurer = textMeasurer),
             ).use { engine ->
-                engine.drawListJson(preset.source)
+                engine.drawListBinary(preset.source)
             }
         } catch (err: Throwable) {
             println("FAIL $number | ${preset.id} | ${err.message}")
             failures += "$number (${preset.id}): ${err.message}"
             continue
         }
-        val drawList = MermanDrawList.decode(drawListJson)
+        val drawList = MermanDrawList.decodeBinary(drawListBytes)
 
         val padDp = 16.0
         val rawW = drawList.viewport.width.coerceAtLeast(180.0)

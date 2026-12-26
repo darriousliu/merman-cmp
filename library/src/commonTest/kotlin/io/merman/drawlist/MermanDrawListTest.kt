@@ -196,6 +196,24 @@ class MermanDrawListTest {
     }
 
     @Test
+    fun rejectsMalformedDrawListBinaryPayloads() {
+        assertFailsWith<MermanDrawListException> {
+            MermanDrawList.decodeBinary(ByteArray(0))
+        }
+        assertFailsWith<MermanDrawListException> {
+            MermanDrawList.decodeBinary(ByteArray(256))
+        }
+        val badHeader = ByteArray(256)
+        badHeader[0] = 'M'.code.toByte()
+        badHeader[1] = 'D'.code.toByte()
+        badHeader[2] = 'L'.code.toByte()
+        badHeader[3] = 'B'.code.toByte()
+        assertFailsWith<MermanDrawListException> {
+            MermanDrawList.decodeBinary(badHeader)
+        }
+    }
+
+    @Test
     fun composeMatrixMatchesColumnBasisTransform() {
         val transform = DrawGroupTransform(
             colX = DrawPoint(0.8, 0.6),
