@@ -42,6 +42,7 @@ private object NativeOperation {
         MermanBindingOperationId.RESOLVE_THEME to 18,
         MermanBindingOperationId.EXPORT_THEME_PRESET to 19,
         MermanBindingOperationId.DRAW_LIST_JSON to 20,
+        MermanBindingOperationId.DRAW_LIST_BIN to 21,
     )
 
     fun code(operationId: String): Int = codes[operationId]

@@ -19,7 +19,7 @@ class MermanDrawListException(
 
 /**
  * Owned, renderer-neutral DrawList v1 (`schemaVersion: 1`) representation emitted by Merman's
- * `draw-list-json` operation.
+ * `draw-list-json` and `draw-list-bin` (`MDLB`) operations.
  */
 data class MermanDrawList(
     val schemaVersion: Int,
@@ -49,6 +49,9 @@ data class MermanDrawList(
                 ?: throw MermanDrawListException("DrawList root must be a JSON object")
             return decodeDrawList(obj)
         }
+
+        /** Decodes and validates a DrawListBin v1 (`MDLB`) binary payload. */
+        fun decodeBinary(bytes: ByteArray): MermanDrawList = decodeDrawListBinary(bytes)
     }
 }
 

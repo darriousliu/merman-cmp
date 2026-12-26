@@ -31,6 +31,15 @@ private external object MermanWebModule {
         options: String,
     ): String
 
+    fun drawListBinary(source: String): JsAny
+    fun drawListBinary(source: String, options: String): JsAny
+    fun drawListBinaryWithTextMeasurer(source: String, measurer: (JsAny) -> JsAny): JsAny
+    fun drawListBinaryWithTextMeasurer(
+        source: String,
+        measurer: (JsAny) -> JsAny,
+        options: String,
+    ): JsAny
+
     fun renderSvg(source: String): String
     fun renderSvg(source: String, options: String): String
     fun renderSvgWithTextMeasurer(source: String, measurer: (JsAny) -> JsAny): String
@@ -108,6 +117,26 @@ internal fun mermanWebDrawListJson(
     } else {
         MermanWebModule.drawListJsonWithTextMeasurer(source, callback, optionsJson)
     }
+}
+
+internal fun mermanWebDrawListBinary(source: String, optionsJson: String?): ByteArray =
+    (if (optionsJson == null) {
+        MermanWebModule.drawListBinary(source)
+    } else {
+        MermanWebModule.drawListBinary(source, optionsJson)
+    }).toMermanByteArray()
+
+internal fun mermanWebDrawListBinary(
+    source: String,
+    optionsJson: String?,
+    measurer: MermanTextMeasurer,
+): ByteArray {
+    val callback = measurer.asWebCallback()
+    return (if (optionsJson == null) {
+        MermanWebModule.drawListBinaryWithTextMeasurer(source, callback)
+    } else {
+        MermanWebModule.drawListBinaryWithTextMeasurer(source, callback, optionsJson)
+    }).toMermanByteArray()
 }
 
 internal fun mermanWebRenderSvg(source: String, optionsJson: String?): String =
@@ -218,3 +247,5 @@ private fun extractThemeResolveOptions(parsed: JsAny): JsAny? = js(
 internal expect suspend fun <T : JsAny?> Promise<T>.awaitMerman(): T
 
 internal expect fun Throwable.extractWebBindingErrorJsonOrNull(): String?
+
+internal expect fun JsAny.toMermanByteArray(): ByteArray

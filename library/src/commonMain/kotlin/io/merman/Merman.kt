@@ -29,6 +29,7 @@ expect object Merman {
     ): MermanOperationResult
 
     fun drawListJson(source: String, optionsJson: String? = null): String
+    fun drawListBinary(source: String, optionsJson: String? = null): ByteArray
     fun renderSvg(source: String, optionsJson: String? = null): String
     fun parseJson(source: String, optionsJson: String? = null): String
     fun layoutJson(source: String, optionsJson: String? = null): String

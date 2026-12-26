@@ -7,6 +7,7 @@ import io.merman.internal.MermanBindingOperationId
 import io.merman.internal.bridge.awaitMerman
 import io.merman.internal.bridge.extractWebBindingErrorJsonOrNull
 import io.merman.internal.bridge.initMermanWeb
+import io.merman.internal.bridge.mermanWebDrawListBinary
 import io.merman.internal.bridge.mermanWebDrawListJson
 import io.merman.internal.bridge.mermanWebEdgeGeometryJson
 import io.merman.internal.bridge.mermanWebExportThemePresetJson
@@ -66,28 +67,29 @@ actual object Merman {
         optionsJson: String?,
         uri: String?,
     ): MermanOperationResult {
-        val (mediaType, text) = when (operationId) {
+        val (mediaType, data) = when (operationId) {
+            MermanBindingOperationId.DRAW_LIST_BIN ->
+                "application/vnd.merman.draw-list+bin" to drawListBinary(source, optionsJson)
             MermanBindingOperationId.DRAW_LIST_JSON ->
-                "application/json" to drawListJson(source, optionsJson)
+                "application/json" to drawListJson(source, optionsJson).encodeToByteArray()
             MermanBindingOperationId.SVG ->
-                "image/svg+xml" to renderSvg(source, optionsJson)
+                "image/svg+xml" to renderSvg(source, optionsJson).encodeToByteArray()
             MermanBindingOperationId.SEMANTIC_JSON ->
-                "application/json" to parseJson(source, optionsJson)
+                "application/json" to parseJson(source, optionsJson).encodeToByteArray()
             MermanBindingOperationId.LAYOUT_JSON ->
-                "application/json" to layoutJson(source, optionsJson)
+                "application/json" to layoutJson(source, optionsJson).encodeToByteArray()
             MermanBindingOperationId.EDGE_GEOMETRY_JSON ->
-                "application/json" to edgeGeometryJson(source, optionsJson)
+                "application/json" to edgeGeometryJson(source, optionsJson).encodeToByteArray()
             MermanBindingOperationId.SVG_PLAN_JSON ->
-                "application/json" to svgPlanJson(source, optionsJson)
+                "application/json" to svgPlanJson(source, optionsJson).encodeToByteArray()
             MermanBindingOperationId.EXPORT_THEME_PRESET ->
-                "application/json" to exportThemePresetJson(source)
+                "application/json" to exportThemePresetJson(source).encodeToByteArray()
             MermanBindingOperationId.RESOLVE_THEME ->
-                "application/json" to resolveThemeJson(source)
+                "application/json" to resolveThemeJson(source).encodeToByteArray()
             else -> throw MermanException.unsupportedOperation(
                 "The @mermanjs/web-render transport does not expose operation `$operationId`.",
             )
         }
-        val data = text.encodeToByteArray()
         val metadataJson = "{\"version\":1,\"operation_id\":\"$operationId\"," +
             "\"media_type\":\"$mediaType\",\"runtime_policy\":\"deterministic\"," +
             "\"byte_length\":${data.size},\"output_plan\":null}"
@@ -119,6 +121,17 @@ actual object Merman {
         textMeasurer: MermanTextMeasurer,
     ): String = initializedCall("render host-measured DrawList JSON") {
         mermanWebDrawListJson(source, optionsJson, textMeasurer)
+    }
+
+    actual fun drawListBinary(source: String, optionsJson: String?): ByteArray =
+        initializedCall("render DrawListBin v1") { mermanWebDrawListBinary(source, optionsJson) }
+
+    internal fun drawListBinary(
+        source: String,
+        optionsJson: String?,
+        textMeasurer: MermanTextMeasurer,
+    ): ByteArray = initializedCall("render host-measured DrawListBin v1") {
+        mermanWebDrawListBinary(source, optionsJson, textMeasurer)
     }
 
     actual fun renderSvg(source: String, optionsJson: String?): String =

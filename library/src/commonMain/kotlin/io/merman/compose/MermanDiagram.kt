@@ -26,7 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Renders Mermaid source directly through Merman DrawList v1 JSON and Compose [MermanDrawListCanvas].
+ * Renders Mermaid source directly through Merman DrawListBin v1 (`MDLB`) and Compose [MermanDrawListCanvas].
  *
  * No WebView, browser DOM, SVG decoder, bitmap export, or Material3 dependency participates in this
  * path. Rust performs parsing and layout once (measuring labels via [rememberMermanTextMeasurer]),
@@ -71,7 +71,7 @@ fun MermanDiagram(
                     optionsJson = optionsJson,
                     services = MermanEngineServices(textMeasurer = textMeasurer),
                 ).use { engine ->
-                    MermanDrawList.decode(engine.drawListJson(source))
+                    MermanDrawList.decodeBinary(engine.drawListBinary(source))
                 }
             }
             MermanDiagramState.Ready(drawList)

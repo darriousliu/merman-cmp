@@ -31,3 +31,14 @@ private fun serializeWebBindingErrorOrNull(value: JsAny): String? = js(
         "}) " +
         ": null",
 )
+
+internal actual fun JsAny.toMermanByteArray(): ByteArray {
+    val length = jsUint8ArrayLength(this)
+    return ByteArray(length) { index -> jsUint8ArrayGet(this, index).toByte() }
+}
+
+@Suppress("UNUSED_PARAMETER")
+private fun jsUint8ArrayLength(u8: JsAny): Int = js("u8.byteLength")
+
+@Suppress("UNUSED_PARAMETER")
+private fun jsUint8ArrayGet(u8: JsAny, index: Int): Int = js("u8[index]")

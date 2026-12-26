@@ -25,26 +25,27 @@ actual class MermanEngine actual constructor(
         uri: String?,
     ): MermanOperationResult {
         ensureOpen()
-        val (mediaType, text) = when (operationId) {
+        val (mediaType, data) = when (operationId) {
+            MermanBindingOperationId.DRAW_LIST_BIN ->
+                "application/vnd.merman.draw-list+bin" to drawListBinary(source, optionsJson)
             MermanBindingOperationId.DRAW_LIST_JSON ->
-                "application/json" to drawListJson(source, optionsJson)
+                "application/json" to drawListJson(source, optionsJson).encodeToByteArray()
             MermanBindingOperationId.SVG ->
-                "image/svg+xml" to renderSvg(source, optionsJson)
+                "image/svg+xml" to renderSvg(source, optionsJson).encodeToByteArray()
             MermanBindingOperationId.SEMANTIC_JSON ->
-                "application/json" to parseJson(source, optionsJson)
+                "application/json" to parseJson(source, optionsJson).encodeToByteArray()
             MermanBindingOperationId.LAYOUT_JSON ->
-                "application/json" to layoutJson(source, optionsJson)
+                "application/json" to layoutJson(source, optionsJson).encodeToByteArray()
             MermanBindingOperationId.EDGE_GEOMETRY_JSON ->
-                "application/json" to edgeGeometryJson(source, optionsJson)
+                "application/json" to edgeGeometryJson(source, optionsJson).encodeToByteArray()
             MermanBindingOperationId.SVG_PLAN_JSON ->
-                "application/json" to svgPlanJson(source, optionsJson)
+                "application/json" to svgPlanJson(source, optionsJson).encodeToByteArray()
             MermanBindingOperationId.EXPORT_THEME_PRESET ->
-                "application/json" to exportThemePresetJson(source)
+                "application/json" to exportThemePresetJson(source).encodeToByteArray()
             MermanBindingOperationId.RESOLVE_THEME ->
-                "application/json" to resolveThemeJson(source)
+                "application/json" to resolveThemeJson(source).encodeToByteArray()
             else -> return Merman.execute(operationId, source, effective(optionsJson), uri)
         }
-        val data = text.encodeToByteArray()
         val metadataJson = "{\"version\":1,\"operation_id\":\"$operationId\"," +
             "\"media_type\":\"$mediaType\",\"runtime_policy\":\"deterministic\"," +
             "\"byte_length\":${data.size},\"output_plan\":null}"
@@ -73,6 +74,13 @@ actual class MermanEngine actual constructor(
         val merged = effective(optionsJson)
         val measurer = textMeasurer ?: return Merman.drawListJson(source, merged)
         return Merman.drawListJson(source, merged, measurer)
+    }
+
+    actual fun drawListBinary(source: String, optionsJson: String?): ByteArray {
+        ensureOpen()
+        val merged = effective(optionsJson)
+        val measurer = textMeasurer ?: return Merman.drawListBinary(source, merged)
+        return Merman.drawListBinary(source, merged, measurer)
     }
 
     actual fun renderSvg(source: String, optionsJson: String?): String {

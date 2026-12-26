@@ -25,3 +25,11 @@ internal actual fun Throwable.extractWebBindingErrorJsonOrNull(): String? {
             "})(dyn)",
     ) as? String
 }
+
+@OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
+internal actual fun kotlin.js.JsAny.toMermanByteArray(): ByteArray = copyUint8Array(this)
+
+@Suppress("UNUSED_PARAMETER")
+@OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
+private fun copyUint8Array(u8: kotlin.js.JsAny): ByteArray =
+    js("new Int8Array(u8.buffer, u8.byteOffset, u8.byteLength).slice()").unsafeCast<ByteArray>()

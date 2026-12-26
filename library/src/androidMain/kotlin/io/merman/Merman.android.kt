@@ -78,6 +78,10 @@ actual object Merman {
         executeText(MermanBindingOperationId.DRAW_LIST_JSON, source, optionsJson)
 
     @JvmStatic
+    actual fun drawListBinary(source: String, optionsJson: String?): ByteArray =
+        execute(MermanBindingOperationId.DRAW_LIST_BIN, source, optionsJson).data
+
+    @JvmStatic
     actual fun renderSvg(source: String, optionsJson: String?): String =
         executeText(MermanBindingOperationId.SVG, source, optionsJson)
 
